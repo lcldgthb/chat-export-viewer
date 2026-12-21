@@ -29,3 +29,68 @@
 - 测试：`test/ai-pipeline.test.mjs` 6 项通过，覆盖交接用例 5、7、8、9（流程/证据/注入部分）、10、12：端到端假传输两轮请求与回链、预算与请求/令牌上限、缺价/超金额、429 只重试一次且计入限额、401/403 立即停、超时待核对、恢复不重发已成功/待核对批次、额度延续、并发锁、状态篡改拒绝、取消综合轮生成局部报告、无效结果拒收、多日无据拒判、脚本/远程链接转义、假密钥回显清除、中文空格路径、已存在输出与发布竞争失败不留伪成功入口、真实 CLI 非交互零请求、`--ai` 仍被 V1 拒绝。
 - 独立脚本：`npm run test:ai` 16 项检查通过（模拟传输，生成 `local-output/ai-e2e-*/`，报告带“模拟传输测试报告”标记）；真实 Chrome 159 无头离线浏览器检查 10 项通过（AI 报告 → 证据回链 → 原消息高亮，0 外部请求、0 控制台错误、0 页面异常）。
 - `npm test`：65 项通过（V1 49 + AI 16）；`npm run test:acceptance`：19 项通过。
+
+## 阶段 D：回归交付、文档、CI 与发布检查
+
+- 更新：`README.md`、`README_EN.md`（三种使用方式、V2 最短操作、Key 配置、确认/取消/恢复、限额与费用、脱敏边界、兼容边界与已知限制）、`PRIVACY.md`、`SECURITY.md`、`CHANGELOG.md`（2.0.0）、`docs/RELEASE_CHECKLIST.md`、`.gitignore`（任意层级 `insights-ai/`、`.ai-state/`、`.*.ai-state/`）、`scripts/check-release.mjs`（禁止跟踪 AI 报告/状态目录，仍允许正常远程）、`.github/workflows/ci.yml`（增加 `npm run test:ai`）、`package.json`（`test:ai`、`test:browser:ai`）。
+- 截图：未生成任何模拟展示图；README 暂不展示图片，等待维护者后续提供脱敏后的真实运行截图。V1 既有虚构回归资源保留。
+
+## 本地复验结果（2026-12-21）
+
+环境：Windows 11（10.0.26200）、Node.js 22.23.4、npm 10.9.9、Chrome 159.0.0.0 无头模式（Playwright-core 1.66.1 安装在仓库外临时目录，通过 `LCA_PLAYWRIGHT` 指定）；Git 2.55.0.windows.3。仅使用虚构演示数据、假密钥与注入式模拟传输；未读取私人聊天、真实 Key 或调用任何外部/付费接口。
+
+| 命令（干净副本，提交 `828d654`） | 退出码 | 结果 |
+|---|---|---|
+| `npm ci --ignore-scripts --no-audit --no-fund` | 0 | 安装 3 个锁定依赖 |
+| `npm test` | 0 | **65 项全部通过**：V1 49 项（交接验收、变体、边界、渲染、规则、启动器、演示、正文一致性、审查回归）+ V2 16 项（选区 4、适配器与校验 6、流程/恢复/证据/报告 6） |
+| `npm run test:acceptance` | 0 | **19 项全部通过** |
+| `node scripts/ai-e2e.mjs`（`npm run test:ai`） | 0 | **16 项检查通过**；假传输两轮请求、预算/覆盖率/回链、模拟传输标记、无密钥泄漏、V1 档案未变 |
+| `npm run test:browser -- --reader … --full …`（V1） | 0 | **38 项通过**；0 外部请求、0 控制台错误、0 页面异常 |
+| `npm run test:browser:ai -- --report … --archive …`（V2） | 0 | **10 项通过**；AI 报告离线打开 → 点击证据回链 → 档案页原消息高亮；0 外部请求、0 控制台错误、0 页面异常 |
+| `node build-archive.mjs … --output ./local-output/reader --timezone Asia/Shanghai` + `verify-archive.mjs` | 0 / 0 | V1 仅还原构建与校验 `passed: true` |
+| `node build-archive.mjs … --output ./local-output/full --analysis --timezone Asia/Shanghai` + `verify-archive.mjs --require-analysis` | 0 / 0 | V1 本地分析构建与校验 `passed: true` |
+| `node scripts/check-release.mjs`（仓库工作树，含用户已配置的 `origin`） | 0 | `passed: true`，0 错误；仅作者邮箱提醒；无 AI 报告/状态目录或密钥被跟踪 |
+| `git diff --check` / `git diff --cached --check` | 0 | 无空白问题 |
+
+## 阶段提交
+
+| 阶段 | 提交 | 内容 |
+|---|---|---|
+| 基线 | `9781f60` | V2 开发前 V1 基线（49 常规 + 19 验收通过） |
+| A | `f6abece` | 本地选区、脱敏、批次/预算估算、`--list`/`--preview`、`test/ai-selection.test.mjs`（用例 1–3） |
+| B | `679c8c2` | 真实 HTTPS 适配器、URL/Key 绑定、响应校验、`test/ai-adapter.test.mjs`（用例 4、6 与响应校验） |
+| C | `adca6d7` | 预算预扣/对账、私有状态与恢复、两轮分析、证据核验、离线报告与自检发布、`test/ai-pipeline.test.mjs`、`scripts/ai-e2e.mjs`、`scripts/browser-check-ai.mjs`（用例 5、7–10、12） |
+| D | `828d654` | 中英文 README、隐私/安全/变更/发布清单、CI、忽略与发布检查规则（用例 11 文档与 CI 配置） |
+
+## 交接第 6 节 12 组验收对照
+
+| 编号 | 覆盖位置 | 结果 |
+|---|---|---|
+| 1 | `test/ai-selection.test.mjs` case 1：demo 全量 3 对话/15 独立用户/1 分支；`demo-algo` + `2026-11-02` 选中 2 条（m0、m2），排除一条余 1 条 | 通过 |
+| 2 | `ai-selection.test.mjs` case 2（未知时间单列、共享节点去重、备用键不混淆、错配/篡改档案、空选、仅敏感内容、无效筛选拒绝）；预览/仅设 Key 用 Proxy 环境变量证明未读取 Key | 通过 |
+| 3 | `ai-selection.test.mjs` case 3：排除会话、助手、分支、附件名、代码围栏、引用、附件、标题、消息 ID、会话 ID 等哨兵均不出现在请求体、交互查看与非交互预览；后续 e2e 真实发送请求体复核 | 通过 |
+| 4 | `ai-adapter.test.mjs`：端口/子路径/尾部斜杠、两种限额字段唯一、错误 URL、重定向拒绝（默认传输与适配器错误分类）、换地址/换模型/绑定不匹配零请求 | 通过 |
+| 5 | `ai-pipeline.test.mjs` case 12/5：修改文本（重新生成选区/计划）、选区排除、预算/模型/额度变化使确认短语改变，旧短语或非交互均零请求；取消综合轮无综合请求并生成局部报告 | 通过 |
+| 6 | `ai-adapter.test.mjs` 与 `ai-pipeline.test.mjs` case 9：假密钥不出现在异常、适配器返回对象、stdout/stderr、预览、状态、HTML/Markdown/JSON；模型回显的密钥被替换为 `[已隐藏]` | 通过 |
+| 7 | `ai-pipeline.test.mjs` case 7：两次批次限额/综合轮第三次不发出、超请求/超 tokens 前置拒绝、缺价与超金额、429 一次重试计入限额、二次 429 失败、401/403 立即停不重试且释放预扣 | 通过 |
+| 8 | `ai-pipeline.test.mjs` case 8：批 1 完成批 2 超时待核对；恢复仅发综合轮，批 1/批 2 均不重发；预扣额度延续；并发 lock、篡改状态/结果/账本/计划哈希、已发布状态拒绝；中断只发批 1，恢复只发剩余批次与综合轮；局部报告标出失败/待核对 | 通过 |
+| 9 | `ai-adapter.test.mjs` 校验用例 + `ai-pipeline.test.mjs` case 9：未授权编号、重复/漏项、空支持、支持与反例重叠、越界枚举、超长、人格/抑郁断言、截断响应、超大响应均拒收；无 tools/response_format 字段；短引逐字回查；多日无据拒判；脚本/远程链接/图片全部转义；假密钥回显清除 | 通过 |
+| 10 | `ai-pipeline.test.mjs` case 10：V1 仅还原与 `--analysis` 两种档案、中文/空格目录与编码回链、已存在输出保留哨兵、重叠路径拒绝、发布竞争失败不留伪成功入口并清理 staging；`scripts/browser-check-ai.mjs` 真实浏览器离线打开报告并点击回链高亮（10 项） | 通过 |
+| 11 | 干净副本从 `git archive HEAD` 安装并重跑 V1/V2/浏览器/发布检查（上表）；`build-archive.mjs --ai` 仍拒绝，无 Key 仍可离线使用；CI 配置只使用虚构数据与只读权限 | 通过（CI 在线未触发） |
+| 12 | `scripts/ai-e2e.mjs`（16 项）+ `ai-pipeline.test.mjs` case 12：假传输端到端选区→确认→两轮→报告，探测请求顺序/上限/覆盖率/全部证据链接；报告标注“模拟传输测试报告”，未当作真实模型效果 | 通过 |
+
+## 未验证 / 跳过项
+
+- **真实 OpenAI 兼容服务在线联调**：未配置真实 Key、未访问任何真实接口，未验证具体服务商的参数支持（`max_completion_tokens`/`max_tokens`、`usage` 返回）、价格、留存政策、限流行为与真实输出质量；需用户另行确定服务、模型、材料与额度并授权后实测。
+- **人工真实 TTY 交互**：交互预览/确认/恢复通过注入式终端对象与真实进程非交互路径验证；未由人工在真实桌面终端逐字输入验收（确认逻辑与显示内容已由测试覆盖）。
+- **Node.js 20 / 24 真机、Linux / macOS 真机、Firefox / Safari / 移动端真机**：本轮只在 Windows 11 + Node.js 22.23.4 + Chrome 159 无头模式实测；V1 历史 Node 24 记录见 `ACCEPTANCE-FIXES-2026-12-21.md`。CI 未在线触发。
+- **真实个人导出**：按授权要求未读取、未运行。
+- **真实截图展示**：未生成模拟展示图片；等待维护者提供脱敏真实截图后再更新 README。
+
+## 仍存在的限制与后续
+
+- V2 只支持非流式 Chat Completions 与固定 JSON 结果结构；不支持流式输出、工具调用、服务端文件/浏览或助手摘要上下文。
+- token 与费用均为本地估算，不是账单上限；实际计费以服务商为准。
+- 脱敏为规则/正则实现，无法保证匿名；人格/诊断断言、无据多日断言会被拒收，但模型仍可能输出其他错误判断，报告已标注为 AI 解读并保留局限与反例范围。
+- 失败或待核对的批次不会自动重试；需使用新输出目录重新发起或由用户核对账单后手动处理。
+- 后续需补充：真实服务联调记录、维护者脱敏截图、CI 在线结果（Node 20/22/24）。
