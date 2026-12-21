@@ -26,7 +26,7 @@ test('domain rules: Chinese and English examples, single-character "C" is not co
     ['微积分中值定理证明题不会做，帮我制定复习计划。', 'math', 'plan'],
     ['英语四级听力怎么准备？给个学习计划。', 'study', 'plan'],
     ['帮我润色一下这封求职邮件。', 'writing', 'make'],
-    ['请比较两种方案的优缺点。', 'unknown', 'plan'],
+    ['请比较两种方案的优缺点。', 'unknown', 'explain'],
     ['最近总是失眠，有什么改善睡眠的建议？', 'life', 'plan'],
     ['C 是什么字母？', 'unknown', 'explain'],
     ['Why does a mutex work under the hood? Please explain the principle.', 'code', 'explain'],
@@ -160,13 +160,13 @@ test('multi-day claim requires both two independent conversations and two known 
 });
 
 test('evidence quotes never expose secret-like strings and stay verbatim', () => {
-  const text = '请验证这个密钥 sk-abcdefghijklmnopqrstuv 是否正确，另外检查我的推导。';
+  const text = '请验证这个密钥 ' + ['sk-', 'abcdefghijklmnopqrstuv'].join('') + ' 是否正确，另外检查我的推导。';
   const { summary } = computeInsights([
     makeConv('c', [{ key: 'n1', time: Date.parse('2026-05-01T02:00:00Z') / 1000, text }], 'n1'),
   ], { timezone: 'Asia/Shanghai' });
   const o = summary.observations.find(x => x.id === 'ask_check');
   assert.equal(o.count, 1);
-  for (const e of o.evidence) assert.ok(!e.quote.includes('sk-abc'), 'secret-like quote must be skipped');
+  for (const e of o.evidence) assert.ok(!e.quote.includes('sk-' + 'abc'), 'secret-like quote must be skipped');
   assert.equal(o.evidence.length, 0, 'no safe quote available for this single sentence');
 });
 

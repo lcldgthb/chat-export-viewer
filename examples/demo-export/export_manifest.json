@@ -1,0 +1,11 @@
+{
+  "export_date": "2026-11-15T00:00:00Z",
+  "logical_files": {
+    "conversations.json": {
+      "files": [
+        "conversations-000.json",
+        "conversations-001.json"
+      ]
+    }
+  }
+}

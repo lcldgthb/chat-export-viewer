@@ -1,0 +1,220 @@
+[
+  {
+    "id": "demo-math",
+    "conversation_id": "demo-math",
+    "title": "极限、导数与概率（虚构示例）",
+    "mapping": {
+      "m1": {
+        "id": "m1",
+        "parent": null,
+        "children": [
+          "m2"
+        ],
+        "message": {
+          "id": "demo-msg-012",
+          "author": {
+            "role": "user"
+          },
+          "create_time": 1793710800,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "数学中的极限为什么能这样求？请解释原理。例如 \\(\\lim_{x \\to 0}\\frac{\\sin x}{x}=1\\)。"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "m2": {
+        "id": "m2",
+        "parent": "m1",
+        "children": [
+          "m3"
+        ],
+        "message": {
+          "id": "demo-msg-013",
+          "author": {
+            "role": "assistant"
+          },
+          "create_time": 1793710860,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "## 极限的直观解释\n\n当 \\(x\\) 趋近于 0 时，\\(\\sin x\\) 与 \\(x\\) 的比值趋近于 1。可以用几何夹逼或泰勒展开来理解：\n\n\\[\n\\lim_{x \\to 0} \\frac{\\sin x}{x} = 1\n\\]\n\n| 方法 | 关键思路 |\n|---|---|\n| 几何夹逼 | 比较三角形、扇形与三角形的面积 |\n| 泰勒展开 | \\(\\sin x = x - \\frac{x^3}{6} + o(x^3)\\) |\n\n![手绘风格示意图（虚构）](sandbox:/mnt/data/demo-diagram.png)"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "m3": {
+        "id": "m3",
+        "parent": "m2",
+        "children": [
+          "m4"
+        ],
+        "message": {
+          "id": "demo-msg-014",
+          "author": {
+            "role": "user"
+          },
+          "create_time": 1793711700,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "请验证这个不等式的边界条件，并帮我找反例。"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "m4": {
+        "id": "m4",
+        "parent": "m3",
+        "children": [
+          "m5"
+        ],
+        "message": {
+          "id": "demo-msg-015",
+          "author": {
+            "role": "assistant"
+          },
+          "create_time": 1793711760,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "先检查等号成立的条件，再分别代入边界值 \\(x=0\\) 与 \\(x=1\\)。\n\n| 边界 | 代入结果 | 是否成立 |\n|---|---|---|\n| \\(x=0\\) | 两边相等 | 成立 |\n| \\(x=1\\) | 左边小于右边 | 成立 |\n\n一个常见的反例来自忽略定义域：当分母为 0 时原式没有意义，因此结论必须附带定义域限制。"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "m5": {
+        "id": "m5",
+        "parent": "m4",
+        "children": [
+          "m6"
+        ],
+        "message": {
+          "id": "demo-msg-016",
+          "author": {
+            "role": "user"
+          },
+          "create_time": 1793844600,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "请出一道数学题考我。"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "m6": {
+        "id": "m6",
+        "parent": "m5",
+        "children": [
+          "m7"
+        ],
+        "message": {
+          "id": "demo-msg-017",
+          "author": {
+            "role": "assistant"
+          },
+          "create_time": 1793844660,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "<LearningQuiz title=\"极限小测（离线仅展示题目，不评分）\" questions={[{\"question\":\"当 x 趋近于 0 时，tan x / x 的极限是多少？\",\"options\":[{\"value\":\"A\",\"label\":\"1\"},{\"value\":\"B\",\"label\":\"0\"}]}]} />"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "m7": {
+        "id": "m7",
+        "parent": "m6",
+        "children": [
+          "m8"
+        ],
+        "message": {
+          "id": "demo-msg-018",
+          "author": {
+            "role": "user"
+          },
+          "create_time": 1794234000,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "数学中数学中比较洛必达法则和泰勒展开的优缺点。"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "m8": {
+        "id": "m8",
+        "parent": "m7",
+        "children": [
+          "m9"
+        ],
+        "message": {
+          "id": "demo-msg-019",
+          "author": {
+            "role": "assistant"
+          },
+          "create_time": 1794234060,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "| 方法 | 优点 | 缺点 |\n|---|---|---|\n| 洛必达法则 | 步骤固定，适合 \\(0/0\\) 或 \\(\\infty/\\infty\\) 型 | 需要验证适用条件，求导可能变复杂 |\n| 泰勒展开 | 能看出阶数和余项，适合估算 | 需要记住展开式，阶数选择依赖经验 |\n\n实际做题时可以先判断未定式类型，再选择更省步骤的方法。"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "m9": {
+        "id": "m9",
+        "parent": "m8",
+        "children": [
+          "m10"
+        ],
+        "message": {
+          "id": "demo-msg-020",
+          "author": {
+            "role": "user"
+          },
+          "create_time": 1794497400,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "帮我复习上次学过的数学导数内容。"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "m10": {
+        "id": "m10",
+        "parent": "m9",
+        "children": [],
+        "message": {
+          "id": "demo-msg-021",
+          "author": {
+            "role": "assistant"
+          },
+          "create_time": 1794497460,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "上次的重点是：导数定义、常见求导公式，以及用导数判断单调性。可以先从一道单调性判断题开始回忆。"
+            ]
+          },
+          "metadata": {}
+        }
+      }
+    },
+    "current_node": "m10",
+    "create_time": 1793710800,
+    "update_time": 1794497460
+  }
+]

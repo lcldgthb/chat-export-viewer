@@ -18,13 +18,13 @@ const DOMAIN_RULES = [
   { id: 'code.cpp', domain: 'code', weight: 4, re: /(?:^|[^A-Za-z0-9_])(?:c\+\+|cpp)(?![A-Za-z0-9_])/i },
   { id: 'code.c_language', domain: 'code', weight: 3, re: /(?:^|[^A-Za-z0-9_])c\s*语言/i },
   { id: 'code.compile_error', domain: 'code', weight: 4, re: /编译(?:报错|错误|失败|不过|器)|(?:链接|运行|段|语法)错误|segmentation fault|undefined reference|compile error|compiler error|syntax error|linker error/i },
-  { id: 'code.programming', domain: 'code', weight: 3, re: /编程|代码|程序|源码|指针|引用|模板|泛型|STL|容器|迭代器|智能指针|互斥锁|自旋锁|条件变量|死锁|线程|进程|协程|内存泄漏|内存池|多线程|并发|数据结构|链表|二叉树|哈希表|红黑树|数据库|索引|事务|网络编程|套接字|socket|Linux|Git|Docker|Python|Java(?:Script)?|TypeScript|Rust|HTML|CSS|SQL|接口|API|函数|递归|排序|算法|报错|异常|调试|debug|重构|单元测试|正则表达式/i },
+  { id: 'code.programming', domain: 'code', weight: 3, re: /编程|代码|程序|源码|指针|引用|模板|泛型|STL|容器|迭代器|智能指针|互斥锁|自旋锁|条件变量|condition_variable|lock_guard|unique_lock|shared_ptr|unique_ptr|std::|死锁|线程|进程|协程|内存泄漏|内存池|多线程|并发|数据结构|链表|二叉树|哈希表|红黑树|数据库|索引|事务|网络编程|套接字|socket|Linux|Git|Docker|Python|Java(?:Script)?|TypeScript|Rust|HTML|CSS|SQL|接口|API|函数|递归|排序|算法|报错|异常|调试|debug|重构|单元测试|正则表达式/i },
   { id: 'code.english', domain: 'code', weight: 3, re: /\b(?:python|javascript|typescript|java|c\+\+|rust|golang|sql|html|css|react|vue|node\.?js|linux|git|docker|api|sdk|bug|debug|refactor|compiler|runtime|thread|mutex|pointer|algorithm|data structure|database|server|backend|frontend|graphql|microservice)\b/i },
   { id: 'code.tech_acronyms', domain: 'code', weight: 3, re: /\b(?:REST|GraphQL|HTTP|HTTPS|JSON|SQL|API|SDK|TCP|UDP|IPC|JWT|CORS)\b/ },
 
   // ---- math ----
   { id: 'math.core', domain: 'math', weight: 4, re: /数学|微积分|线性代数|概率论|数论|拓扑|复变|实变|离散数学|高等数学|高数/i },
-  { id: 'math.terms', domain: 'math', weight: 3, re: /极限|导数|偏导|积分|微分|矩阵|行列式|向量空间|特征值|不等式|方程组|级数|收敛|发散|数列|三角函数|多项式|概率|期望|方差|定理|引理|证明题|calculus|integral|derivative|differential equation|eigenvalue|linear algebra|probability|theorem|lemma|converge|inequality|polynomial|geometry|algebra/i },
+  { id: 'math.terms', domain: 'math', weight: 3, re: /极限|导数|偏导|积分|微分|矩阵|行列式|向量空间|特征值|不等式|方程组|级数|收敛|发散|数列|三角函数|多项式|概率|期望|方差|定理|引理|证明题|洛必达|泰勒|夹逼|中值定理|拉格朗日|calculus|integral|derivative|differential equation|eigenvalue|linear algebra|probability|theorem|lemma|converge|inequality|polynomial|geometry|algebra/i },
 
   // ---- study: other courses & study activities ----
   { id: 'study.core', domain: 'study', weight: 3, re: /课程|考试|复习|作业|笔记|知识点|老师|上课|课堂|教材|课本|背诵|单词|英语|四级|六级|雅思|托福|考研|期末|期中|绩点|学分|保研|课程设计|文献|实验报告|物理|化学|生物|地理|语文|历史课|历史题|历史学|政治课|政治题|政治学|exam|homework|course|lecture|semester|university|college/i },
@@ -47,7 +47,7 @@ const PURPOSE_RULES = [
   { id: 'purpose.practice', purpose: 'practice', weight: 5, re: /(?:出|给|来)(?:一|几|两|三|\d+)?道.{0,14}(?:题|练习)|出一道|出题|考我|考考我|练习题|练习一下|刷题|小测|测验我|测试一下我|quiz me|give me .{0,20}(?:problem|question|exercise)|practice (?:problem|question)|exercises?\b/i },
   { id: 'purpose.debug', purpose: 'debug', weight: 5, re: /报错|出错|错误|排查|调试|debug|修复|修一下|崩溃|闪退|不通过|运行不了|跑不起来|无法运行|编译失败|编译不过|哪里错|错在哪|怎么改|不生效|没反应|异常|crash|fix\b|troubleshoot|not working/i },
   { id: 'purpose.verify', purpose: 'verify', weight: 4, re: /验证|核对|检查|对不对|是否正确|是否成立|是否准确|找反例|反例|边界条件|边界情况|有没有问题|确认一下|verify|validate|check (?:this|my|whether)|is (?:this|it) correct|counterexample|edge case/i },
-  { id: 'purpose.explain', purpose: 'explain', weight: 4, re: /为什么|为何|原理|解释|怎么理解|如何理解|机制|本质|怎么工作|如何工作|是怎么|是什么|有什么区别|区别是|含义|\bwhy\b|how does .{0,40} work|how do .{0,40} work|explain|what is|what are the (?:differences|advantages|pros)|what's the difference|pros and cons|\bcompare\b|\bcomparison\b|under the hood/i },
+  { id: 'purpose.explain', purpose: 'explain', weight: 4, re: /为什么|为何|原理|解释|怎么理解|如何理解|机制|本质|怎么工作|如何工作|是怎么|是什么|有什么区别|区别是|含义|\bwhy\b|how does .{0,40} work|how do .{0,40} work|explain|what is|what are the (?:differences|advantages|pros)|what's the difference|pros and cons|比较|对比|优缺点|优劣|\bcompare\b|\bcomparison\b|under the hood/i },
   { id: 'purpose.make', purpose: 'make', weight: 3, re: /帮我写|写一个|写一段|写个|实现一个|实现一下|用.{0,12}实现|生成一个|生成一段|制作|设计一个|创建一个|做一个|改写|润色|翻译|总结一下|列一个|给我一个.{0,10}(?:模板|例子|示例)|write (?:a|an|me)|implement|create (?:a|an)|generate|build (?:a|an)|rewrite|translate|summarize|design (?:a|an)/i },
   { id: 'purpose.plan', purpose: 'plan', weight: 3, re: /规划|计划|路线图|学习路线|怎么学|如何学|时间表|安排|怎么准备|如何准备|方案|建议|推荐.{0,10}(?:书|课程|路线|方法)|先学什么|复习(?:计划|规划|安排)|roadmap|study plan|schedule|how to (?:learn|prepare)|recommend/i },
 ];

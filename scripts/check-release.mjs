@@ -1,0 +1,104 @@
+#!/usr/bin/env node
+// Release hygiene check: scans only tracked files (git ls-files) for private data,
+// secrets, forbidden paths, nested repositories and remotes. Read-only.
+// Usage: node scripts/check-release.mjs
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const repoRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const git = args => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8' });
+const errors = [];
+const warnings = [];
+const fail = msg => errors.push(msg);
+
+const files = git(['ls-files', '-z']).split('\0').filter(Boolean);
+if (!files.length) fail('仓库没有任何已跟踪文件');
+
+// 1. Forbidden paths / extensions in tracked files.
+const forbiddenPath = [
+  /(^|\/)node_modules\//, /(^|\/)local-output\//, /(^|\/)archive-output\//, /(^|\/)sample-output\//,
+  /(^|\/)analysis-output\//, /(^|\/)\.analysis\//, /(^|\/)__pycache__\//, /(^|\/)\.git\//,
+  /^conversations\.json$/, /^conversations-\d+\.json$/, /^export_manifest\.json$/,
+  /^insights\//, /^pages\//, /^validation\.json$/, /^verification\.json$/,
+  /(^|\/)catalog\.js$/, /(^|\/)search-text\.js$/, /\.log$/, /\.env(\.|$)/,
+  /(^|\/)id_rsa/, /(^|\/)id_ed25519/, /\.pem$/, /\.p12$/, /\.pfx$/,
+];
+for (const f of files) {
+  if (forbiddenPath.some(re => re.test(f))) fail(`禁止提交的路径出现在已跟踪文件中：${f}`);
+  if (/\.dat$/.test(f) && !f.startsWith('examples/demo-export/')) fail(`只允许虚构示例携带 .dat 附件：${f}`);
+  if (/\.(zip|7z|rar)$/i.test(f)) fail(`不应提交压缩包：${f}`);
+}
+
+// 2. No nested repositories, no remotes.
+function walkDirs(dir, depth = 0) {
+  if (depth > 4) return;
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!e.isDirectory()) continue;
+    if (e.name === '.git') { if (dir !== repoRoot) fail(`发现嵌套 Git 仓库：${path.relative(repoRoot, dir)}`); continue; }
+    if (['node_modules', 'vendor', '.git', 'local-output', 'docs'].includes(e.name)) continue;
+    walkDirs(path.join(dir, e.name), depth + 1);
+  }
+}
+walkDirs(repoRoot);
+const remotes = git(['remote']).trim();
+if (remotes) fail(`本地仓库不应配置远程：${remotes.replace(/\n/g, ', ')}`);
+
+// 3. Secret / private-identifier scan over tracked text files.
+const secretPatterns = [
+  ['private-key', new RegExp('-----BEGIN [A-Z ]*' + 'PRIVATE KEY-----')],
+  ['openai-style-key', new RegExp('sk-' + '[A-Za-z0-9_-]{20,}')],
+  ['aws-key', new RegExp('AKIA' + '[0-9A-Z]{16}')],
+  ['github-token', new RegExp('gh[pousr]_' + '[A-Za-z0-9]{30,}')],
+  ['assigned-secret', new RegExp('(?:api[_-]?key|secret|password|access[_-]?token)\\s*[:=]\\s*["\']' + '[A-Za-z0-9_\\-]{16,}["\']', 'i')],
+];
+const privatePatterns = [
+  ['local-user-path', /C:\\Users\\/i],
+  ['source-workspace-path', /D:\\agentworkspace/i],
+  ['source-export-name', new RegExp('GPT' + '聊天记录下载')],
+  ['personal-handle', /caige|财哥|此生决/i],
+];
+const textExt = /\.(mjs|cjs|js|json|md|html|css|txt|yml|yaml|sh|cmd|gitignore|gitattributes)$/i;
+let scanned = 0;
+for (const f of files) {
+  if (f === 'scripts/check-release.mjs') continue; // scanner definitions themselves
+  if (!textExt.test(f) && path.basename(f) !== '.gitignore' && path.basename(f) !== '.gitattributes') continue;
+  const full = path.join(repoRoot, f);
+  const buf = fs.readFileSync(full);
+  if (buf.length > 2 * 1024 * 1024) { warnings.push(`跳过过大的文本文件：${f}`); continue; }
+  const text = buf.toString('utf8');
+  scanned++;
+  for (const [name, re] of [...secretPatterns, ...privatePatterns]) {
+    if (re.test(text)) fail(`${f} 命中检查规则 ${name}`);
+  }
+}
+
+// 4. Author info & demo inventory (informational).
+let authors = [];
+try { authors = [...new Set(git(['log', '--format=%an <%ae>']).trim().split('\n').filter(Boolean))]; } catch { /* no commits yet */ }
+if (authors.some(a => !/@users\.noreply\.github\.com|noreply@|\.invalid/i.test(a))) {
+  warnings.push(`Git 提交作者信息：${authors.join('；')}（公开发布前请确认是否使用 GitHub noreply 邮箱）`);
+}
+const demoFiles = files.filter(f => f.startsWith('examples/demo-export/'));
+const expectedDemo = ['conversation_asset_file_names.json', 'conversations-000.json', 'conversations-001.json', 'export_manifest.json',
+  'file-demo-diagram.dat', 'file-demo-draft.dat', 'file-demo-notes.dat', 'library_files.json'];
+if (demoFiles.length !== expectedDemo.length || expectedDemo.some(n => !demoFiles.includes('examples/demo-export/' + n))) {
+  fail(`examples/demo-export 文件清单与预期不一致：${demoFiles.join(', ')}`);
+}
+const gitignore = fs.existsSync(path.join(repoRoot, '.gitignore')) ? fs.readFileSync(path.join(repoRoot, '.gitignore'), 'utf8') : '';
+if (!/^local-output\/$/m.test(gitignore)) fail('.gitignore 必须忽略 local-output/');
+
+const result = {
+  passed: errors.length === 0,
+  trackedFiles: files.length,
+  scannedTextFiles: scanned,
+  demoFiles,
+  authors,
+  remotes: remotes ? remotes.split('\n') : [],
+  errors,
+  warnings,
+};
+console.log(JSON.stringify(result, null, 2));
+process.exitCode = result.passed ? 0 : 1;

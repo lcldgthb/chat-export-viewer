@@ -1,0 +1,472 @@
+[
+  {
+    "id": "demo-algo",
+    "conversation_id": "demo-algo",
+    "title": "C++ 互斥锁与线程同步（虚构示例）",
+    "mapping": {
+      "u1": {
+        "id": "u1",
+        "parent": null,
+        "children": [
+          "a1"
+        ],
+        "message": {
+          "id": "demo-msg-001",
+          "author": {
+            "role": "user"
+          },
+          "create_time": 1793622600,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "C++ 中的互斥锁为什么能保证临界区安全？请解释底层原理。"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "a1": {
+        "id": "a1",
+        "parent": "u1",
+        "children": [
+          "u2"
+        ],
+        "message": {
+          "id": "demo-msg-002",
+          "author": {
+            "role": "assistant"
+          },
+          "create_time": 1793622660,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "## 互斥锁保护的三个要点\n\n互斥锁通过“同一时刻只有一个线程持有锁”来保护临界区。下面是一个简化示例：\n\n```cpp\n#include <mutex>\nstd::mutex mtx;\nint counter = 0;\nvoid add() {\n    std::lock_guard<std::mutex> lock(mtx); // 离开作用域自动解锁\n    ++counter;\n}\n```\n\n| 机制 | 作用 |\n|---|---|\n| 原子交换 | 尝试把锁状态从 0 改为 1 |\n| 阻塞等待 | 竞争失败时让出 CPU，避免忙等 |\n| 内存屏障 | 保证临界区内的读写不被重排到锁外 |\n\n在单核场景下，可用 \\(\\text{持有锁的线程数} \\le 1\\) 表示安全性。更完整的等待队列模型见下图（虚构示意图）。\n\n![线程协作示意图（虚构）](sandbox:/mnt/data/demo-diagram.png)\n\n[下载线程笔记](sandbox:/mnt/data/thread-notes.md)"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "u2": {
+        "id": "u2",
+        "parent": "a1",
+        "children": [
+          "a2"
+        ],
+        "message": {
+          "id": "demo-msg-003",
+          "author": {
+            "role": "user"
+          },
+          "create_time": 1793623200,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "这段 C++ 代码编译报错：undefined reference to `pthread_create`，请帮我排查原因。"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "a2": {
+        "id": "a2",
+        "parent": "u2",
+        "children": [
+          "u3"
+        ],
+        "message": {
+          "id": "demo-msg-004",
+          "author": {
+            "role": "assistant"
+          },
+          "create_time": 1793623260,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "<card><title size=\"md\">线程协作示意</title><svg viewBox=\"0 0 360 120\"><defs><marker id=\"arrow\" markerWidth=\"8\" markerHeight=\"8\" refX=\"7\" refY=\"4\" orient=\"auto\"><path d=\"M0 0 L8 4 L0 8 Z\" fill=\"#475569\"/></marker></defs><rect x=\"8\" y=\"8\" width=\"344\" height=\"104\" rx=\"10\" fill=\"#f6f8f7\" stroke=\"#cbd5e1\"/><rect x=\"24\" y=\"42\" width=\"84\" height=\"36\" rx=\"8\" fill=\"#e6f2f0\" stroke=\"#0f766e\"/><text x=\"66\" y=\"64\" font-size=\"12\" text-anchor=\"middle\" fill=\"#0f5f59\">生产者线程</text><rect x=\"138\" y=\"42\" width=\"84\" height=\"36\" rx=\"8\" fill=\"#fef3c7\" stroke=\"#92400e\"/><text x=\"180\" y=\"64\" font-size=\"12\" text-anchor=\"middle\" fill=\"#92400e\">有界队列</text><rect x=\"252\" y=\"42\" width=\"84\" height=\"36\" rx=\"8\" fill=\"#e6f2f0\" stroke=\"#0f766e\"/><text x=\"294\" y=\"64\" font-size=\"12\" text-anchor=\"middle\" fill=\"#0f5f59\">消费者线程</text><line x1=\"108\" y1=\"60\" x2=\"136\" y2=\"60\" stroke=\"#475569\" stroke-width=\"2\" marker-end=\"url(#arrow)\"/><line x1=\"222\" y1=\"60\" x2=\"250\" y2=\"60\" stroke=\"#475569\" stroke-width=\"2\" marker-end=\"url(#arrow)\"/></svg><caption>虚构示意图：生产者与消费者通过互斥锁和条件变量协作。</caption><AsyncImage query=\"线程状态转换图（在线生成，未随导出保存）\" aspectRatio=\"4:3\"/></card>\n\n链接错误通常是因为只包含了头文件，却没有链接线程库（例如在 Linux 上需要加 `-pthread`）。\n\n![缺失的示意图](sandbox:/mnt/data/missing.png)\n\n![远程示意图](https://example.com/remote-diagram.png)"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "u3": {
+        "id": "u3",
+        "parent": "a2",
+        "children": [
+          "a3",
+          "bx"
+        ],
+        "message": {
+          "id": "demo-msg-005",
+          "author": {
+            "role": "user"
+          },
+          "create_time": 1793891400,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "请出一道 C++ 线程同步的练习题考我。"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "a3": {
+        "id": "a3",
+        "parent": "u3",
+        "children": [
+          "u4"
+        ],
+        "message": {
+          "id": "demo-msg-006",
+          "author": {
+            "role": "assistant"
+          },
+          "create_time": 1793891460,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "<LearningQuiz title=\"线程同步小测（离线仅展示题目，不评分）\" questions={[{\"question\":\"条件变量为什么通常要和互斥锁一起使用？\",\"options\":[{\"value\":\"A\",\"label\":\"为了原子地检查条件并避免虚假唤醒\"},{\"value\":\"B\",\"label\":\"为了提高 CPU 主频\"}]},{\"question\":\"std::lock_guard 在什么时候自动解锁？\",\"options\":[{\"value\":\"A\",\"label\":\"离开作用域时\"},{\"value\":\"B\",\"label\":\"程序退出时\"}]}]} />"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "u4": {
+        "id": "u4",
+        "parent": "a3",
+        "children": [
+          "a4"
+        ],
+        "message": {
+          "id": "demo-msg-007",
+          "author": {
+            "role": "user"
+          },
+          "create_time": 1793928000,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "我试过用 C++ 的 condition_variable 改写，请检查我的推导是否正确。"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "a4": {
+        "id": "a4",
+        "parent": "u4",
+        "children": [
+          "u5"
+        ],
+        "message": {
+          "id": "demo-msg-008",
+          "author": {
+            "role": "assistant"
+          },
+          "create_time": 1793928060,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "{@body const [step,setStep]=DIL.useState(0)}<card><title size=\"sm\">等待流程演示（本地交互）</title><text>当前步骤：{step+1} / 3：检查条件 → 等待唤醒 → 再次检查条件</text><button onClick={()=>setStep(step < 2 ? step + 1 : 0)}>下一步</button></card>"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "u5": {
+        "id": "u5",
+        "parent": "a4",
+        "children": [
+          "a5"
+        ],
+        "message": {
+          "id": "demo-msg-009",
+          "author": {
+            "role": "user"
+          },
+          "create_time": 1794139500,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "这段 C++ 代码怎么改？这次只给结论，不要解释原理。"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "a5": {
+        "id": "a5",
+        "parent": "u5",
+        "children": [],
+        "message": {
+          "id": "demo-msg-010",
+          "author": {
+            "role": "assistant"
+          },
+          "create_time": 1794139560,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "在编译命令末尾加上 `-pthread`，并把 `std::condition_variable::wait` 放进 `while` 循环里检查条件。"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "bx": {
+        "id": "bx",
+        "parent": "u3",
+        "children": [],
+        "message": {
+          "id": "demo-msg-011",
+          "author": {
+            "role": "user"
+          },
+          "create_time": 1793892000,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "请找反例，帮我复习条件变量。"
+            ]
+          },
+          "metadata": {}
+        }
+      }
+    },
+    "current_node": "a5",
+    "create_time": 1793622600,
+    "update_time": 1794139560
+  },
+  {
+    "id": "demo-life",
+    "conversation_id": "demo-life",
+    "title": "英语学习、写作与生活安排（虚构示例）",
+    "mapping": {
+      "l1": {
+        "id": "l1",
+        "parent": null,
+        "children": [
+          "l2"
+        ],
+        "message": {
+          "id": "demo-msg-022",
+          "author": {
+            "role": "user"
+          },
+          "create_time": 1793755800,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "英语六级听力怎么准备？给个学习计划。"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "l2": {
+        "id": "l2",
+        "parent": "l1",
+        "children": [
+          "l3"
+        ],
+        "message": {
+          "id": "demo-msg-023",
+          "author": {
+            "role": "assistant"
+          },
+          "create_time": 1793755860,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "可以把四周拆成三个阶段：前两周精听真题并整理生词，第三周做分题型训练，第四周按考试时间整套模考并复盘错题。每天 30–40 分钟即可，重点是持续。"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "l3": {
+        "id": "l3",
+        "parent": "l2",
+        "children": [
+          "l4"
+        ],
+        "message": {
+          "id": "demo-msg-024",
+          "author": {
+            "role": "user"
+          },
+          "create_time": 1793972400,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "帮我润色一下这封求职邮件。[下载草稿](sandbox:/mnt/data/draft.md)"
+            ]
+          },
+          "metadata": {
+            "attachments": [
+              {
+                "id": "file-demo-draft",
+                "name": "draft.md",
+                "mime_type": "text/markdown",
+                "size": 118
+              },
+              {
+                "id": "file-demo-missing",
+                "name": "面试准备清单.pdf",
+                "mime_type": "application/pdf"
+              }
+            ]
+          }
+        }
+      },
+      "l4": {
+        "id": "l4",
+        "parent": "l3",
+        "children": [
+          "l5"
+        ],
+        "message": {
+          "id": "demo-msg-025",
+          "author": {
+            "role": "assistant"
+          },
+          "create_time": 1793972460,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "邮件整体结构清晰。建议把开头来意压缩成一句，把实习经历放到第二段并用具体结果说明，结尾给出可联系的时间。"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "l5": {
+        "id": "l5",
+        "parent": "l4",
+        "children": [
+          "l6"
+        ],
+        "message": {
+          "id": "demo-msg-026",
+          "author": {
+            "role": "user"
+          },
+          "create_time": 1794106800,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "最近总是失眠，有什么改善睡眠的建议？"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "l6": {
+        "id": "l6",
+        "parent": "l5",
+        "children": [
+          "l7"
+        ],
+        "message": {
+          "id": "demo-msg-027",
+          "author": {
+            "role": "assistant"
+          },
+          "create_time": 1794106860,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "可以先固定起床时间、睡前一小时减少屏幕使用，并记录一周的入睡时间。如果持续影响白天状态，建议咨询医生。"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "l7": {
+        "id": "l7",
+        "parent": "l6",
+        "children": [
+          "l8"
+        ],
+        "message": {
+          "id": "demo-msg-028",
+          "author": {
+            "role": "user"
+          },
+          "create_time": 1794399000,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "请对比两种背单词方法的优缺点。"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "l8": {
+        "id": "l8",
+        "parent": "l7",
+        "children": [
+          "l9"
+        ],
+        "message": {
+          "id": "demo-msg-029",
+          "author": {
+            "role": "assistant"
+          },
+          "create_time": 1794399060,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "| 方法 | 优点 | 缺点 |\n|---|---|---|\n| 词根词缀 | 能串联同族词 | 对不规则词帮助有限 |\n| 间隔重复 | 记得牢，适合长期 | 需要坚持并按计划复习 |"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "l9": {
+        "id": "l9",
+        "parent": "l8",
+        "children": [
+          "l10"
+        ],
+        "message": {
+          "id": "demo-msg-030",
+          "author": {
+            "role": "user"
+          },
+          "create_time": 1794664800,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "继续"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "l10": {
+        "id": "l10",
+        "parent": "l9",
+        "children": [],
+        "message": {
+          "id": "demo-msg-031",
+          "author": {
+            "role": "assistant"
+          },
+          "create_time": 1794664860,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "接下来可以挑 20 个高频词，先做一轮间隔重复，三天后再回顾。"
+            ]
+          },
+          "metadata": {}
+        }
+      }
+    },
+    "current_node": "l10",
+    "create_time": 1793755800,
+    "update_time": 1794664860
+  }
+]

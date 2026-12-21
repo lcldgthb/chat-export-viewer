@@ -137,3 +137,5 @@ span.ui-link{text-decoration:none}
 
 .header-back{padding:6px 4px;color:var(--muted);font-size:12px;text-decoration:none}
 .header-back:hover{color:var(--ink)}
+
+.ui-card .ui-button{align-self:flex-start}

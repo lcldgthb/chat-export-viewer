@@ -20,6 +20,7 @@ __pycache__/
 /conversation_asset_file_names.json
 /library_files.json
 *.dat
+!examples/demo-export/*.dat
 /insights/
 /verification.json
 /validation.json

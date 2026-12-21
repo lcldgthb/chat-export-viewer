@@ -1,0 +1,217 @@
+# LocalChatArchive
+
+把已解压的 ChatGPT 聊天记录导出包还原成一个**完全离线、可搜索、可跳转**的静态阅读器；如果用户主动选择，还会在同一份数据上生成**免 API Key 的五项本地统计与个人分析报告**。
+
+> **非官方项目**：本项目与 OpenAI / ChatGPT 没有任何隶属、赞助或背书关系。“ChatGPT”仅用于说明可读取的导出数据来源。请勿将本工具用于冒充官方产品。
+
+[English README](README_EN.md) · [隐私说明](PRIVACY.md) · [安全说明](SECURITY.md) · [第三方声明](THIRD_PARTY_NOTICES.md) · [更新日志](CHANGELOG.md) · [验证记录](docs/VERIFICATION.md)
+
+![阅读器界面（虚构演示数据）](docs/screenshots/reader-desktop.png)
+
+## 功能一览
+
+| 用法 | 如何开启 | 是否需要 Key | 产物 |
+|---|---|---|---|
+| **默认：仅还原聊天记录** | 直接构建，或启动器直接回车 | 不需要，不联网 | `index.html`、`pages/`、`assets/`、`vendor/`、`catalog.js`、`search-text.js`、`validation.json`、`第三方许可.txt` |
+| **可选：附加五项本地分析** | 构建时加 `--analysis`，或启动器第 3 问输入 `y` | 不需要，不联网 | 额外生成 `insights/index.html`、`report.md`、`summary.json`、`daily.csv`、`labels.csv` |
+
+- **默认阅读器**：对话列表、全文搜索与定位高亮、章节导航、主线与折叠分支、Markdown、代码高亮、KaTeX 公式、表格、图片、附件、引用标记、SVG 图示和已支持的本地交互组件；缺失资源原位显示占位。
+- **五项本地分析**（全部由本机规则计算，**不调用模型、不读取 API Key**）：
+  1. 聊天频率：主线用户发言按日 / 周 / 月 / 小时 / 星期统计，补零、活跃日、最长连续活跃天数与两种均值；
+  2. 聊天内容分类：每条独立用户消息分别判定“领域”和“目的”两轴，公布规则编号与未确定率；
+  3. 思维方式观察：追问原理、要求验证、比较方案三类有明确措辞的信号；
+  4. 学习习惯观察：索要练习、主动复习、自述尝试并请求反馈三类信号；
+  5. 个人分析报告：本地 HTML + Obsidian 友好的 Markdown + JSON + CSV，包含数字、原文短引、可点击回链、限制与可验证建议。
+- **隐私**：所有处理都在本机完成。V1 没有任何模型接口、没有网络请求、不会读取或写出环境变量里的密钥；生成结果先在临时目录完成自检，通过后才发布到全新输出目录，不覆盖已有目录。
+- **V2（仅规划，未实施）**：将来可能提供“用户自备 API Key、明确确认后才会外发”的 AI 深度分析。第一版不包含任何相关代码、配置、按钮或密钥表单。
+
+## 环境要求
+
+- **Node.js 20 或更高版本**（依赖 `marked` 18 与 `highlight.js` 11 要求 Node ≥ 20）。
+- 已实测环境：Windows 11（10.0.26200）+ Node.js 22.23.4 + npm 10.9.9；浏览器验证使用 Chrome 159（无头模式，经 Playwright-core 1.66.1 驱动）。
+- **Node.js 24 是交接文档给出的基线，但本次开发机没有安装 Node 24，未实测**；Linux / macOS 启动脚本已提供但未在真实机器上实测。其他版本、系统与浏览器只有经过实测后才会写入“已支持”。
+- 安装依赖需要联网一次（`npm ci`）；**生成档案和阅读档案都可以完全断网进行**。
+
+## 快速开始
+
+在仓库根目录执行（所有示例数据均为虚构，位于 `examples/demo-export/`）：
+
+```bash
+npm ci --ignore-scripts --no-audit --no-fund
+npm test
+```
+
+### 方式一：默认只还原聊天记录（推荐先试这个）
+
+```bash
+node build-archive.mjs --source ./examples/demo-export --output ./local-output/reader
+node verify-archive.mjs --source ./examples/demo-export --output ./local-output/reader
+```
+
+用浏览器打开 `./local-output/reader/index.html` 即可离线阅读。此模式**不会**生成 `insights/`，首页也没有报告链接。
+
+### 方式二：主动附加五项本地分析（离线、免 Key）
+
+```bash
+node build-archive.mjs --source ./examples/demo-export --output ./local-output/full --analysis --timezone Asia/Shanghai
+node verify-archive.mjs --source ./examples/demo-export --output ./local-output/full --require-analysis
+```
+
+打开 `./local-output/full/index.html` 阅读，侧栏底部会出现“本地分析报告”；也可以直接打开 `./local-output/full/insights/index.html`。
+
+> 输出目录**必须尚不存在**。本工具不会覆盖、清空或删除任何已有目录；重复生成请换一个新目录名。`--source` 与 `--output` 必填，拼写错误、未知开关（包括 `--ai`）、空值和无效时区都会被拒绝并返回非零退出码。
+
+也可以用 npm 脚本（参数与上面完全一致）：
+
+```bash
+npm run build:archive -- --source ./examples/demo-export --output ./local-output/reader
+npm run verify:archive -- --source ./examples/demo-export --output ./local-output/reader
+```
+
+### 双击启动器
+
+- Windows：双击 `start-windows.cmd`；
+- Linux / macOS：运行 `./start.sh`。
+
+启动器会依次询问：已解压导出目录 → 全新输出目录 → 是否附加五项本地分析（`[y/N]`，**直接回车 = 仅还原**）。每次启动都默认“仅还原”，不会记住上次的选择；不会修改系统配置、不会常驻后台、不会下载模型。若缺少 npm 依赖，会先说明需要联网并询问是否运行 `npm ci`。
+
+## 输入格式
+
+`--source` 指向**已解压**的导出目录（本工具不直接读取 ZIP）：
+
+1. 有 `export_manifest.json` 时，优先按 `logical_files["conversations.json"].files` 列出的顺序读取分片；缺少该条目时尝试 `export_files[].path` 中形如 `conversations*.json` 的条目；清单指定的分片缺失、名字含路径或越界会直接报错。
+2. 没有清单时，读取目录顶层的 `conversations.json`，或按编号顺序读取全部 `conversations-*.json`。两者同时存在视为来源不明确并拒绝。
+3. 兼容 UTF-8 BOM、`id` 与 `conversation_id`；缺少可信 ID 时只生成会话内稳定键并在质量统计中报告。
+4. 完全相同的重复会话只处理一次；同一会话 ID 内容不同、JSON 损坏会明确报错（错误信息不回显聊天正文）。
+5. 附件（可选）：读取目录顶层的 `*.dat` 普通文件，结合 `conversation_asset_file_names.json`、`library_files.json`、附件 ID 与文件头识别类型；缺少这些元数据文件时按纯文本导出处理。`sandbox:` 引用只有在导出元数据能唯一匹配时才改为本地链接，否则原位显示占位。
+6. 不会自动登录下载、不会全盘搜索附件、不会读取导出目录以外的文件（符号链接、路径穿越都会被拒绝）。
+
+## 输出目录结构
+
+```text
+<输出目录>/
+  index.html                 离线阅读入口；仅当启用分析且成功时侧栏才出现报告链接
+  pages/<页面>.html          每段对话一页，主线锚点 m0,m1,…，分支锚点 b0,b1,…
+  assets/  vendor/           仅本地脚本、样式、媒体、公式字体与第三方脚本
+  catalog.js  search-text.js 对话索引与搜索正文（属于私人数据）
+  validation.json            生成数量、缺失资源、降级与错误清单
+  第三方许可.txt             随输出分发的第三方许可证全文
+  insights/                  仅启用 --analysis 时存在
+    index.html               离线报告：SVG 图表、说明、原文证据与回链（无脚本）
+    report.md                同源 Markdown 报告，适合 Obsidian
+    summary.json             版本、时区、统计、质量、分类、观察与证据（schemaVersion: 1）
+    daily.csv                每日独立用户发言频率
+    labels.csv               每条独立用户消息的分类与规则编号（不含正文）
+```
+
+页面文件名通常为 `<会话 ID>.html`；若 ID 含路径字符或其他不安全内容，会改用 `conv-<sha256 前 16 位>.html`。对话页与报告页都带严格 CSP，`connect-src 'none'`，不加载任何远程资源。
+
+## 统计与分类口径（五项本地分析）
+
+- **分析对象**：主线（从 `current_node` 沿 `parent` 回溯后反转）上角色为 `user`、内容类型为 `text` / `multimodal_text` 且未被隐藏的消息。系统、工具、助手回答、其他分支、思考与推理摘要不进入用户分母；分支消息仍可在阅读器展开阅读，并单独计数 `branchUsers`。
+- **去重**：完全相同会话只处理一次；多个会话共享同一节点 ID 且消息 ID、角色、时间、内容和附件身份一致时只统计一次，证据归属按会话 ID 排序的第一个页面；同一节点 ID 内容不一致时**停止分析并报错**。不同 ID 的相同文字不会合并。
+- **时间**：使用消息自身的 `create_time`（Unix 秒）按选定 IANA 时区拆分本地年月日与小时；`null`、空串、非数字或 0 视为无有效时间，计入独立发言与分类，单列 `unknownTime`，不进日期图、不被当作 1970 年。周一为一周起点，窗口含首尾自然日；跨月、跨年与夏令时切换均按本地日历处理。
+- **必须成立的关系**（`verify-archive.mjs` 会从源文件复算校验）：
+  - `grossUsers = uniqueUsers + duplicateUsers`
+  - `sum(daily[].count) + unknownTime = uniqueUsers`
+  - 领域各类合计 = 目的各类合计 = `uniqueUsers`
+  - 同一消息对同一信号最多计一次，可同时命中不同信号
+  - 每条引文都能在该次构建的主线用户原文中逐字找到，页面锚点可达且 `data-node-id` 对应
+- **两轴分类**：领域 `code / math / study / career / writing / life / unknown`；目的 `explain / debug / practice / verify / make / plan / unknown`。使用中英文词组表加权（规则版本 `lc-rules-1.0`，见 `src/insights/classify.mjs`）；分类前剔除代码围栏、引用行、转述、对话转录与长篇粘贴材料；单字符 `C` 不会判为编程；同强度冲突、仅有图片、只有“继续”等指代时记 `unknown`，不默认归入技术或学习。**这是本地规则初分，可能有误**，逐条结果见 `labels.csv`。
+- **观察信号**：
+  - 思维：`ask_principle`（追问原理）、`ask_check`（要求验证 / 找反例 / 边界）、`compare_options`（比较方案）；
+  - 学习：`ask_practice`（索要练习）、`request_review`（主动复习）、`attempt_feedback`（自述尝试并请求反馈）。
+  - “在多个日期出现”要求至少 **2 段独立归属对话** 且至少 **2 个已知日期** 都有命中；否则只展示为一次性事实或“证据不足”。这一定义是保守展示规则，不构成统计显著性或稳定人格判断。
+  - 引文取自原文连续短片段（≤ 80 字符），跳过疑似密钥、邮箱、手机号、私钥等敏感片段；`ask_principle` 会单独列出“只要结论、不要解释原理”等相反请求作为情境差异；未检测到反例时不声称没有反例。
+- **不做的判断**：不称用户“天生理性”“已经学会”“拖延”“焦虑”，不做心理诊断、能力评分或课程进度修改；聊天记录更容易留下求助场景，存在选择偏差。
+
+## 支持与降级范围
+
+| 内容 | 首版处理 | 边界 |
+|---|---|---|
+| 文本 / Markdown / 代码 / 表格 / 公式 | 本地渲染，KaTeX 字体随输出分发 | 原始 HTML 标签作为文本转义显示，不执行 |
+| SVG 图示与交互组件（DIL） | 支持安全白名单内的组件、SVG 放大、受限表达式求值与本地状态切换 | 只还原导出中保存的状态；解析失败时降级为普通 Markdown 并计入 `renderErrors` |
+| 图片与附件 | 按导出元数据复制到 `assets/media/`，校验 SHA-256 | 缺失、远程或同名歧义时原位显示占位并计入警告；HTML/SVG 等主动内容**不复制、不链接、不自动打开** |
+| 在线组件（AsyncImage、LearningQuiz、LearningViz、Chart、MapWidgetV2、DisplayAutomation 等） | 静态占位或静态数据表 | 依赖在线服务，无法离线完整还原，见 `validation.json` 的 `unrecoveredComponents` |
+| 引用标记（cite / filecite / memcite / map / entity） | 上标提示或简化展示 | 不展开来源卡片 |
+| 分支消息 | 按原始时间排在页面底部折叠区，锚点 `b0,b1,…` | 不混入主线，不影响用户统计 |
+| 会话标题 | 仅用于列表展示 | 不用于给整段对话统一贴分类标签 |
+
+**不承诺 100% 复原**任何导出或第三方组件。所有实际降级都会记录在输出目录的 `validation.json` 中。
+
+## 隐私与数据安全
+
+- 输入目录**只读**：不会修改、移动、删除原始导出或附件；附件采用独立复制 + 完整性校验，而非硬链接。
+- 输出目录必须不存在：先在同级独占临时目录生成并完成自检，通过后再原子重命名发布；失败时清理临时目录，不留下“伪成功”入口，也不触碰已有目录。
+- 拒绝输入输出相等、互相包含、符号链接 / 目录联接、磁盘根目录等危险路径；`--output` 路径含中文和空格可正常工作。
+- 生成的整个输出目录都是**私人数据**：`pages/`、`catalog.js`、`search-text.js`、`validation.json`、`insights/` 都包含聊天内容或统计。`.gitignore` 已忽略 `local-output/`、`archive-output/`、`conversations*.json`、`*.dat`、`insights/` 等，但**`.gitignore` 不能保护已经被提交的文件**——提交前请用 `git status` 与 `git ls-files` 复核。
+- 仓库只包含 `examples/demo-export/` 这一份明确标注为虚构的示例数据。
+- 详见 [PRIVACY.md](PRIVACY.md) 与 [SECURITY.md](SECURITY.md)。
+
+## 磁盘空间与移除个人输出
+
+- 输出体积 ≈ 原导出中附件大小 + 每段对话约几 KB～几十 KB 的 HTML + 本地 KaTeX 字体（约 0.3 MB）+ 搜索索引；虚构演示（3 段对话）仅还原约 0.9 MB，附加分析约 0.97 MB。大型导出请预留与原始附件相当的额外空间。
+- 移除个人输出：直接删除你指定的**输出目录**即可（例如 `local-output/reader`、`local-output/full`），原始导出不会被改动。本工具不会自动清理，也不会在输出目录之外写入缓存或日志。
+
+## 故障排查
+
+| 现象 | 原因与处理 |
+|---|---|
+| `输出目录已存在，已拒绝覆盖` | 换一个尚不存在的 `--output` 路径；已有目录不会被删除 |
+| `未找到 conversations.json 或 conversations-*.json` | 确认 `--source` 指向已解压的导出目录，而不是 ZIP 文件或它的上级目录 |
+| `清单指定的分片不存在` / `来源不明确` | 导出不完整或同时存在单文件与分片；补齐分片或只保留一种来源 |
+| `会话 ID 冲突` / `节点 ID 冲突` | 导出中存在同 ID 异文；节点冲突只影响 `--analysis`，可先仅还原阅读 |
+| `无效时区` | 使用 IANA 时区名，例如 `Asia/Shanghai`、`UTC`、`America/New_York`；不要用 `+08:00` |
+| `不支持的选项：--ai` | 第一版没有任何 AI 功能，所有功能离线完成 |
+| `缺少 insights/ 目录` | 对仅还原档案使用了 `--require-analysis`；先加 `--analysis` 重新生成，或去掉该参数 |
+| 页面打开空白 / 公式不显示 | 请用现代浏览器打开 `index.html`；确认整个输出目录完整复制，不要只拷贝单个 HTML 文件 |
+| 附件显示占位 | 导出包未包含对应 `.dat`、名称存在歧义或属于主动内容；详见 `validation.json` |
+| `npm ci` 失败 | 需要能访问 npm registry 的网络；安装完成后生成与阅读均可断网 |
+
+## 测试与验证
+
+```bash
+npm test          # Node 内置测试运行器：契约测试、变体、边界、渲染安全、规则单测、启动器与演示
+npm run test:browser -- --reader ./local-output/reader --full ./local-output/full   # 可选的真实浏览器检查
+```
+
+- 契约测试 `test/handoff.test.mjs` 与交接文档第 9 节的验收代码逐字一致，并纳入 `npm test`。
+- 真实浏览器检查需要本机可用的 `playwright-core` 与 Chrome/Chromium/Edge；本仓库**不把它列为运行依赖**。通过环境变量 `LCA_PLAYWRIGHT` 指向包含 `node_modules/playwright-core` 的目录（可选 `LCA_CHROMIUM` 指定浏览器可执行文件）。未安装时会以退出码 2 明确跳过，不会伪装通过。
+- 本次实际执行的命令、退出状态、浏览器与系统版本、截图和未测项记录在 [docs/VERIFICATION.md](docs/VERIFICATION.md)。
+
+## 截图（全部来自虚构演示数据）
+
+| 阅读器（桌面） | 本地分析报告 | 阅读器（手机 390×844） |
+|---|---|---|
+| ![](docs/screenshots/reader-desktop.png) | ![](docs/screenshots/insights-report.png) | ![](docs/screenshots/reader-mobile.png) |
+
+## 仓库结构与维护
+
+```text
+build-archive.mjs / verify-archive.mjs   命令行入口
+launcher.mjs / start-windows.cmd / start.sh   交互启动器
+attachments.mjs  citation.mjs  dil-*.mjs  markdown-adapter.mjs   渲染与附件模块
+archive-app.js  archive-client.js  *-shell.html  style-*.css    阅读界面
+src/                                      输入加载、路径安全、模型、时间与 insights 纯函数
+test/                                     Node 测试（含交接验收测试）
+examples/demo-export/                     虚构演示导出（可用 npm run demo:generate 重新生成）
+scripts/                                  演示生成、浏览器检查、发布前检查
+docs/                                     验证记录、发布清单与虚构示例截图
+vendor/                                   本地第三方资源（KaTeX、Intelligent UI parser/scanner）及许可证
+```
+
+- **一个项目一个独立仓库**：本目录自身就是 Git 仓库根目录，不要把它放进一个更大的“项目集合”仓库，也不要在其中嵌套其他 `.git`。
+- `local-output/`、`node_modules/`、真实导出与真实附件都在 `.gitignore` 中；只有 `examples/demo-export/` 是允许提交的虚构数据。不要把真实聊天记录、截图、报告或 `.env` 放进仓库。
+- 修改代码后：`npm test` → 按 README 两条命令重建演示 → `npm run test:browser`（如可用）→ `node scripts/check-release.mjs` → 再提交。
+
+## 已知限制
+
+- 只面向 ChatGPT 风格导出（`conversations.json` / 分片 + 可选 `.dat` 附件），不支持 ZIP 直读，也不支持其他平台导出格式。
+- 在线组件、地图、在线图片、部分交互图表无法离线完整还原；缺失或歧义附件只显示占位。
+- 分类与观察完全基于中英文关键词规则，不是语义理解；长文本、反讽、其他语言和省略句容易落入“未确定”。
+- 文件未做端到端加密；档案安全依赖你的本机磁盘与访问控制。
+- V1 不含任何 AI 分析能力。
+
+## 许可证
+
+本项目自有代码与文档以 [MIT License](LICENSE) 发布（版权人暂记为 `LocalChatArchive contributors`，发布前可由仓库所有者确认或调整）。随仓库与输出分发的第三方组件保留各自许可证，详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与输出目录中的 `第三方许可.txt`。

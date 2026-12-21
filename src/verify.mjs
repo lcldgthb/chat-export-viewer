@@ -311,7 +311,7 @@ export function verifyArchive({ source, output, requireAnalysis = false }) {
       check(htmlFile.includes(link), `报告 HTML 缺少证据链接 ${link}`);
       check(mdFile.includes(link), `报告 Markdown 缺少证据链接 ${link}`);
       const pageHtml = fs.readFileSync(path.join(output, ev.page), 'utf8');
-      const tag = (pageHtml.match(/<(?:section|div)\b[^>]*>/g) || []).find(t => t.includes(`id="${ev.anchor}"`));
+      const tag = (pageHtml.match(/<(?:section|div)\b[^>]*>/g) || []).find(t => new RegExp(`\\sid="${ev.anchor}"(?=[\\s>])`).test(t));
       check(tag && tag.includes(`data-node-id="${escapeAttr(ev.nodeId)}"`), `页面 ${ev.page} 的锚点 ${ev.anchor} 未指向节点 ${ev.nodeId}`);
     }
   }

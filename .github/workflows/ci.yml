@@ -1,0 +1,37 @@
+name: ci
+
+# Runs only on fictional demo data and tests. No secrets, no archive uploads, read-only permissions.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Install dependencies (no scripts)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Unit and integration tests
+        run: npm test
+      - name: Build and verify reader-only demo
+        run: |
+          node build-archive.mjs --source ./examples/demo-export --output ./ci-out/reader
+          node verify-archive.mjs --source ./examples/demo-export --output ./ci-out/reader
+      - name: Build and verify demo with local insights
+        run: |
+          node build-archive.mjs --source ./examples/demo-export --output ./ci-out/full --analysis --timezone Asia/Shanghai
+          node verify-archive.mjs --source ./examples/demo-export --output ./ci-out/full --require-analysis
+      - name: Release hygiene check
+        run: node scripts/check-release.mjs

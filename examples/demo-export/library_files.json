@@ -1,0 +1,20 @@
+[
+  {
+    "file_id": "file-demo-diagram",
+    "file_name": "demo-diagram.png",
+    "origination_thread_id": "demo-math",
+    "origination_message_id": "m2"
+  },
+  {
+    "file_id": "file-demo-notes",
+    "file_name": "thread-notes.md",
+    "origination_thread_id": "demo-algo",
+    "origination_message_id": "a1"
+  },
+  {
+    "file_id": "file-demo-draft",
+    "file_name": "draft.md",
+    "origination_thread_id": "demo-life",
+    "origination_message_id": "l3"
+  }
+]

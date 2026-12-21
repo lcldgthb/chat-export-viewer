@@ -14,7 +14,8 @@
     "verify:archive": "node verify-archive.mjs",
     "start": "node launcher.mjs",
     "test:browser": "node scripts/browser-check.mjs",
-    "demo:generate": "node scripts/generate-demo-export.mjs"
+    "demo:generate": "node scripts/generate-demo-export.mjs",
+    "check:release": "node scripts/check-release.mjs"
   },
   "dependencies": {
     "acorn": "8.19.2",
