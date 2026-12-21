@@ -10,6 +10,8 @@ V2 adds an **optional AI deep analysis** command (`analyze-ai.mjs`): you configu
 
 [中文 README](README.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Changelog](CHANGELOG.md) · [V1 verification](docs/VERIFICATION.md) · [V2 verification](docs/V2_VERIFICATION.md)
 
+![V1 offline reader using the original fictional demo data](docs/screenshots/reader-desktop.png)
+
 **First run on Windows** — Extract the export and install Node.js as described below. Double-click `start-windows.cmd`, select the extracted folder and a new output directory, then press Enter at the analysis prompt.
 
 ## Three ways to use it (V1 offline + optional V2 AI)
@@ -175,7 +177,33 @@ npm run test:browser -- --reader ./local-output/reader --full ./local-output/ful
 
 [The V1 contract tests](test/handoff.test.mjs) run as part of `npm test`. The browser check is optional: it needs `playwright-core` and Chrome/Chromium/Edge; set `LCA_PLAYWRIGHT` to a directory containing `node_modules/playwright-core` (and optionally `LCA_CHROMIUM`). Without it the script exits with code 2 and says SKIP instead of pretending to pass. See [docs/VERIFICATION.md](docs/VERIFICATION.md) for commands, exit codes, environment versions, screenshots and untested items.
 
-<!-- showcase: Add only real, redacted screenshots approved for publication, with descriptive captions. -->
+## Screenshots
+
+### V1 offline reader and local insights
+
+The original screenshots use fictional test data from this repository.
+
+| Local insights report | Mobile reader |
+|---|---|
+| ![V1 key-free local insights report](docs/screenshots/insights-report.png) | <img src="docs/screenshots/reader-mobile.png" alt="V1 mobile reader" width="260"> |
+
+### V2 personal analysis showcase
+
+Six images are shown. The overview is unchanged at the owner's request. The other five charts were edited directly from the supplied SVGs, with different category names, time labels and data distributions. Their layout, colors and chart types are preserved. Charts are labeled as anonymized examples and do not represent personal statistics or correspond to the overview totals. The report layout may differ from the public version's default output.
+
+![Personal review overview, unchanged at the owner's request](docs/showcase/v2-report-overview.png)
+
+| Topics — anonymized example | Purposes — anonymized example |
+|---|---|
+| ![Topic chart with modified labels and distribution](docs/showcase/v2-domain.png) | ![Purpose chart with modified labels and distribution](docs/showcase/v2-aim.png) |
+
+| Daily activity — anonymized example | Topics by period — anonymized example |
+|---|---|
+| ![Daily chart with modified time labels and frequencies](docs/showcase/v2-daily.png) | ![Heatmap with modified periods, topics and percentages](docs/showcase/v2-monthly.png) |
+
+![Weekday and hour activity with modified data, anonymized example](docs/showcase/v2-hours.png)
+
+The supplied assets were edited locally without a generative image model.
 
 ## Known limitations
 
