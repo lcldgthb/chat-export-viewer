@@ -10,6 +10,11 @@ __pycache__/
 *.tmp
 *.tsbuildinfo
 
+# AI analysis reports and private state directories (any level)
+insights-ai/
+.ai-state/
+.*.ai-state/
+
 # Local exports, archives and personal data must never be committed.
 # Only the reviewed fictional files under examples/demo-export/ are allowed.
 /exports/

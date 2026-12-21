@@ -16,7 +16,9 @@
     "start": "node launcher.mjs",
     "test:browser": "node scripts/browser-check.mjs",
     "demo:generate": "node scripts/generate-demo-export.mjs",
-    "check:release": "node scripts/check-release.mjs"
+    "check:release": "node scripts/check-release.mjs",
+    "test:ai": "node scripts/ai-e2e.mjs",
+    "test:browser:ai": "node scripts/browser-check-ai.mjs"
   },
   "dependencies": {
     "acorn": "8.19.2",

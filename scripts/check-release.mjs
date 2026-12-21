@@ -26,7 +26,7 @@ const forbiddenPath = [
   /(^|\/)node_modules\//, /(^|\/)local-output\//, /(^|\/)archive-output\//, /(^|\/)sample-output\//,
   /(^|\/)analysis-output\//, /(^|\/)\.analysis\//, /(^|\/)__pycache__\//, /(^|\/)\.git\//,
   /^conversations\.json$/, /^conversations-\d+\.json$/, /^export_manifest\.json$/,
-  /^insights\//, /^pages\//, /^validation\.json$/, /^verification\.json$/,
+  /^insights\//, /(^|\/)insights-ai\//, /(^|\/)\.ai-state\//, /(^|\/)\.[^/]+\.ai-state\//, /^pages\//, /^validation\.json$/, /^verification\.json$/,
   /(^|\/)catalog\.js$/, /(^|\/)search-text\.js$/, /\.log$/, /\.env(\.|$)/,
   /(^|\/)id_rsa/, /(^|\/)id_ed25519/, /\.pem$/, /\.p12$/, /\.pfx$/,
 ];
@@ -116,6 +116,7 @@ if (demoFiles.length !== expectedDemo.length || expectedDemo.some(n => !demoFile
 }
 const gitignore = fs.existsSync(path.join(repoRoot, '.gitignore')) ? fs.readFileSync(path.join(repoRoot, '.gitignore'), 'utf8') : '';
 if (!/^local-output\/$/m.test(gitignore)) fail('.gitignore 必须忽略 local-output/');
+if (files.some(f => f.startsWith('src/ai/')) && (!/^insights-ai\/$/m.test(gitignore) || !/^\..*\.ai-state\/$/m.test(gitignore))) fail('.gitignore 必须忽略任意层级的 AI 报告与状态目录');
 
 const result = {
   passed: errors.length === 0,
