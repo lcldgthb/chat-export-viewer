@@ -1,12 +1,14 @@
 # LocalChatArchive
 
-Turn an extracted ChatGPT data export into a **fully offline, searchable static reader** — and, only if you explicitly opt in, a **key-free local insights report** computed entirely on your machine.
+Turn an extracted ChatGPT export into a **searchable offline archive**. Open `index.html` to jump from a keyword to the original conversation and read code, formulas, images and branches. Missing resources are marked in place.
+
+By default, you get the reader only. Add `--analysis` for a local report on your questions and learning habits, with links back to the messages behind each observation. **Both modes work without an API key.**
 
 > **Unofficial project.** Not affiliated with, sponsored by, or endorsed by OpenAI. "ChatGPT" is used only to describe the export format this tool reads.
 
 [中文 README](README.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Changelog](CHANGELOG.md) · [Verification record](docs/VERIFICATION.md)
 
-![Reader UI (fictional demo data)](docs/screenshots/reader-desktop.png)
+**First run on Windows** — Extract the export and install Node.js as described below. Double-click `start-windows.cmd`, select the extracted folder and a new output directory, then press Enter at the analysis prompt.
 
 ## Two ways to use V1
 
@@ -22,7 +24,7 @@ Turn an extracted ChatGPT data export into a **fully offline, searchable static 
   3. Thinking-style signals: asking for principles, asking for verification/counterexamples, comparing options.
   4. Learning-habit signals: requesting practice, requesting review, describing an attempt and asking for feedback.
   5. Personal report: offline HTML + Obsidian-friendly Markdown + JSON + CSV, with numbers, short verbatim quotes, clickable back-links, limits and verifiable suggestions.
-- **V2 (planned only, not implemented)**: a future opt-in AI analysis with a user-supplied key and explicit confirmation before any data leaves the machine. V1 contains no AI code, no key form and no placeholder buttons.
+- **[V2 roadmap (Chinese)](docs/V2_HANDOFF.md)** — A separate AI command is planned for user-configured OpenAI-compatible endpoints, models and API keys. Users will preview selected content locally and confirm each transfer. This command is not available yet. `--analysis` stays offline.
 
 ## Requirements
 
@@ -34,6 +36,8 @@ Turn an extracted ChatGPT data export into a **fully offline, searchable static 
 Content verification reconstructs expected pages from the original export with the current renderer, without writing files. It compares complete pages while allowing LF/CRLF differences, preserving checks on code, operators, task state, links and added text. Use compatible tool versions, dependencies, templates and the original export. This checks this tool's output and cannot recover content missing from the export. Run `npm run test:acceptance` for the independent acceptance cases.
 
 ## Quick start
+
+Run these commands in the project root. They use [fictional test data](examples/README.md). For your own chats, replace `./examples/demo-export` in both commands with the same extracted directory and choose a fresh private output directory.
 
 ```bash
 npm ci --ignore-scripts --no-audit --no-fund
@@ -102,7 +106,7 @@ Markdown, code, tables and KaTeX math render offline; raw HTML is escaped. Suppo
 - Output must be new; the archive is built and self-verified in an exclusive sibling staging directory, then atomically renamed. Failures clean up the staging directory and never touch existing data.
 - Output/input equality, containment, symlinks/junctions and drive roots are rejected. Paths with Chinese characters and spaces work.
 - Everything under the output directory is private. `.gitignore` excludes local outputs, real exports, `*.dat`, `insights/`, etc., but **`.gitignore` cannot protect files that were already committed** — check `git status` / `git ls-files` before pushing. Only `examples/demo-export/` (explicitly fictional) is tracked.
-- See [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md).
+- Keep original screenshots, real exports, reports and keys out of Git. Only redacted screenshots approved for publication may appear in the project showcase. Keep using fictional data for tests and issue reports. See the [release checklist](docs/RELEASE_CHECKLIST.md), [privacy notes](PRIVACY.md) and [security notes](SECURITY.md).
 
 ## Disk space and removing personal output
 
@@ -126,10 +130,13 @@ Output size ≈ exported attachments + a few KB–tens of KB HTML per conversati
 
 ```bash
 npm test
+npm run test:acceptance
 npm run test:browser -- --reader ./local-output/reader --full ./local-output/full
 ```
 
-`test/handoff.test.mjs` is the verbatim acceptance test from section 9 of the handoff. The browser check is optional: it needs `playwright-core` and Chrome/Chromium/Edge; set `LCA_PLAYWRIGHT` to a directory containing `node_modules/playwright-core` (and optionally `LCA_CHROMIUM`). Without it the script exits with code 2 and says SKIP instead of pretending to pass. See [docs/VERIFICATION.md](docs/VERIFICATION.md) for commands, exit codes, environment versions, screenshots and untested items.
+[The V1 contract tests](test/handoff.test.mjs) run as part of `npm test`. The browser check is optional: it needs `playwright-core` and Chrome/Chromium/Edge; set `LCA_PLAYWRIGHT` to a directory containing `node_modules/playwright-core` (and optionally `LCA_CHROMIUM`). Without it the script exits with code 2 and says SKIP instead of pretending to pass. See [docs/VERIFICATION.md](docs/VERIFICATION.md) for commands, exit codes, environment versions, screenshots and untested items.
+
+<!-- showcase: Add only real, redacted screenshots approved for publication, with descriptive captions. -->
 
 ## Known limitations
 

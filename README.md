@@ -1,12 +1,14 @@
 # LocalChatArchive
 
-把已解压的 ChatGPT 聊天记录导出包还原成一个**完全离线、可搜索、可跳转**的静态阅读器；如果用户主动选择，还会在同一份数据上生成**免 API Key 的五项本地统计与个人分析报告**。
+把已解压的 ChatGPT 聊天记录变成**可全文搜索的离线网页**。打开 `index.html`，就能从关键词跳回原对话，查看代码、公式、图片和分支。导出包里缺失的资源会在原位置标明。
+
+默认只生成阅读器。想回顾自己的提问和学习习惯，可以加 `--analysis` 生成本地报告，点击证据回到原消息。**这两种用法都无需 API Key。**
 
 > **非官方项目**：本项目与 OpenAI / ChatGPT 没有任何隶属、赞助或背书关系。“ChatGPT”仅用于说明可读取的导出数据来源。请勿将本工具用于冒充官方产品。
 
 [English README](README_EN.md) · [隐私说明](PRIVACY.md) · [安全说明](SECURITY.md) · [第三方声明](THIRD_PARTY_NOTICES.md) · [更新日志](CHANGELOG.md) · [验证记录](docs/VERIFICATION.md)
 
-![阅读器界面（虚构演示数据）](docs/screenshots/reader-desktop.png)
+**第一次使用**　解压 ChatGPT 导出包，安装下方列出的 Node.js 环境。Windows 用户可双击 `start-windows.cmd`，选择解压目录和一个尚不存在的输出目录，最后直接回车。
 
 ## 功能一览
 
@@ -23,7 +25,7 @@
   4. 学习习惯观察：索要练习、主动复习、自述尝试并请求反馈三类信号；
   5. 个人分析报告：本地 HTML + Obsidian 友好的 Markdown + JSON + CSV，包含数字、原文短引、可点击回链、限制与可验证建议。
 - **隐私**：所有处理都在本机完成。V1 没有任何模型接口、没有网络请求、不会读取或写出环境变量里的密钥；生成结果先在临时目录完成自检，通过后才发布到全新输出目录，不覆盖已有目录。
-- **V2（仅规划，未实施）**：将来可能提供“用户自备 API Key、明确确认后才会外发”的 AI 深度分析。第一版不包含任何相关代码、配置、按钮或密钥表单。
+- **[V2 开发计划](docs/V2_HANDOFF.md)**　拟增加独立的 AI 分析命令，支持自定义 OpenAI 兼容地址、模型和用户自备的 API Key。用户可先在本地预览，逐次确认后才发送选中的内容。当前版本尚未实现此命令，`--analysis` 始终保持离线。
 
 ## 环境要求
 
@@ -34,7 +36,7 @@
 
 ## 快速开始
 
-在仓库根目录执行（所有示例数据均为虚构，位于 `examples/demo-export/`）：
+在仓库根目录运行以下命令。第一次试用可以使用[虚构测试数据](examples/README.md)。处理自己的记录时，请把构建和校验命令中的 `./examples/demo-export` 都换成同一个解压目录，并选择新的私人输出目录。
 
 ```bash
 npm ci --ignore-scripts --no-audit --no-fund
@@ -176,17 +178,13 @@ npm run test:acceptance   # 独立验收，失败时返回非零退出码
 npm run test:browser -- --reader ./local-output/reader --full ./local-output/full   # 可选的真实浏览器检查
 ```
 
-- 契约测试 `test/handoff.test.mjs` 与交接文档第 9 节的验收代码逐字一致，并纳入 `npm test`。
+- [V1 契约测试](test/handoff.test.mjs) 已纳入 `npm test`，覆盖默认还原和本地分析。
 - 真实浏览器检查需要本机可用的 `playwright-core` 与 Chrome/Chromium/Edge；本仓库**不把它列为运行依赖**。通过环境变量 `LCA_PLAYWRIGHT` 指向包含 `node_modules/playwright-core` 的目录（可选 `LCA_CHROMIUM` 指定浏览器可执行文件）。未安装时会以退出码 2 明确跳过，不会伪装通过。
 - 本次实际执行的命令、退出状态、浏览器与系统版本、截图和未测项记录在 [docs/VERIFICATION.md](docs/VERIFICATION.md)。
 
 正文校验会使用当前版本的渲染器，从原始导出只读重新生成预期页面并比对，允许 LF / CRLF 换行差异。代码、公式符号、任务状态、链接和新增文字都参与检查。请使用与生成档案兼容的工具、依赖、模板和原始导出。它验证本工具的转换结果，无法补回导出包中缺失的内容。
 
-## 截图（全部来自虚构演示数据）
-
-| 阅读器（桌面） | 本地分析报告 | 阅读器（手机 390×844） |
-|---|---|---|
-| ![](docs/screenshots/reader-desktop.png) | ![](docs/screenshots/insights-report.png) | ![](docs/screenshots/reader-mobile.png) |
+<!-- showcase: 仅在真实截图完成脱敏并确认可公开后，在此处添加有说明的图片。 -->
 
 ## 仓库结构与维护
 
@@ -199,12 +197,12 @@ src/                                      输入加载、路径安全、模型�
 test/                                     Node 测试（含交接验收测试）
 examples/demo-export/                     虚构演示导出（可用 npm run demo:generate 重新生成）
 scripts/                                  演示生成、浏览器检查、发布前检查
-docs/                                     验证记录、发布清单与虚构示例截图
+docs/                                     验证记录、发布清单、测试截图与 V2 开发说明
 vendor/                                   本地第三方资源（KaTeX、Intelligent UI parser/scanner）及许可证
 ```
 
 - **一个项目一个独立仓库**：本目录自身就是 Git 仓库根目录，不要把它放进一个更大的“项目集合”仓库，也不要在其中嵌套其他 `.git`。
-- `local-output/`、`node_modules/`、真实导出与真实附件都在 `.gitignore` 中；只有 `examples/demo-export/` 是允许提交的虚构数据。不要把真实聊天记录、截图、报告或 `.env` 放进仓库。
+- 真实导出、原图、报告和密钥都要留在仓库外。首页只展示经提供者确认可公开的真实界面截图，发布前须脱敏并按[发布清单](docs/RELEASE_CHECKLIST.md)复核。测试和问题复现继续使用虚构数据。
 - 修改代码后：`npm test` → 按 README 两条命令重建演示 → `npm run test:browser`（如可用）→ `node scripts/check-release.mjs` → 再提交。
 
 ## 已知限制
