@@ -10,9 +10,35 @@
 
 [English README](README_EN.md) · [隐私说明](PRIVACY.md) · [安全说明](SECURITY.md) · [第三方声明](THIRD_PARTY_NOTICES.md) · [更新日志](CHANGELOG.md) · [V1 验证记录](docs/VERIFICATION.md) · [V2 验证记录](docs/V2_VERIFICATION.md)
 
+## 效果展示
+
+### V2 个人分析展示
+
+展示六张图片。首页按提供者要求保留原貌；其余五张数据图直接编辑提供的 SVG，改写主题名称、时间标签和数据分布，保留原有版式、配色及图表类型。数据图标明“脱敏示例”，不代表个人真实统计，也不与首页中的数值对应。报告排版与当前公开版默认输出可能有所不同。
+
+![个人复盘报告首页，按提供者要求保留原貌](docs/showcase/v2-report-overview.png)
+
+| 主题分布（脱敏示例） | 使用目的（脱敏示例） |
+|---|---|
+| ![已改写类别和分布的主题图](docs/showcase/v2-domain.png) | ![已改写名称和分布的用途图](docs/showcase/v2-aim.png) |
+
+| 每日趋势（脱敏示例） | 阶段主题（脱敏示例） |
+|---|---|
+| ![已改写时间和频率的每日趋势](docs/showcase/v2-daily.png) | ![已改写阶段、主题和占比的热力图](docs/showcase/v2-monthly.png) |
+
+![已改写数值分布的星期与小时活动图，脱敏示例](docs/showcase/v2-hours.png)
+
+这些图片通过本地编辑原素材完成，未调用生成式图片模型。
+
+### V1 离线还原与本地分析
+
+沿用原有截图，内容来自仓库的虚构测试数据。
+
 ![V1 离线阅读器，使用原有虚构演示数据](docs/screenshots/reader-desktop.png)
 
-**第一次使用**　解压 ChatGPT 导出包，安装下方列出的 Node.js 环境。Windows 用户可双击 `start-windows.cmd`，选择解压目录和一个尚不存在的输出目录，最后直接回车。只想离线还原或做本地规则分析时不需要任何 API Key；AI 深度分析需要你另外配置自己的 Key，见[方式三](#方式三ai-深度分析v2自备-key)。
+| 本地分析报告 | 手机端阅读 |
+|---|---|
+| ![V1 五项免 Key 本地分析报告](docs/screenshots/insights-report.png) | <img src="docs/screenshots/reader-mobile.png" alt="V1 手机端阅读器" width="260"> |
 
 ## 功能一览
 
@@ -41,6 +67,8 @@
 - V2 的真实 HTTPS 服务**尚未做在线联调**：自动化测试只使用虚构数据、假密钥与注入式模拟传输（报告会标明“模拟传输测试报告”）。不同兼容服务的参数差异、价格、留存政策与输出质量需要你自行核实。
 
 ## 快速开始
+
+**第一次使用**　解压 ChatGPT 导出包，安装下方列出的 Node.js 环境。Windows 用户可双击 `start-windows.cmd`，选择解压目录和一个尚不存在的输出目录，最后直接回车。只想离线还原或做本地规则分析时不需要任何 API Key；AI 深度分析需要你另外配置自己的 Key，见[方式三](#方式三ai-深度分析v2自备-key)。
 
 在仓库根目录运行以下命令。第一次试用可以使用[虚构测试数据](examples/README.md)。处理自己的记录时，请把构建和校验命令中的 `./examples/demo-export` 都换成同一个解压目录，并选择新的私人输出目录。
 
@@ -283,34 +311,6 @@ npm run check:release     # 发布卫生检查（含 AI 报告/状态目录忽�
 - 本次实际执行的命令、退出状态、浏览器与系统版本、截图和未测项记录在 [docs/VERIFICATION.md](docs/VERIFICATION.md)。
 
 正文校验会使用当前版本的渲染器，从原始导出只读重新生成预期页面并比对，允许 LF / CRLF 换行差异。代码、公式符号、任务状态、链接和新增文字都参与检查。请使用与生成档案兼容的工具、依赖、模板和原始导出。它验证本工具的转换结果，无法补回导出包中缺失的内容。
-
-## 效果展示
-
-### V1 离线还原与本地分析
-
-沿用原有截图，内容来自仓库的虚构测试数据。
-
-| 本地分析报告 | 手机端阅读 |
-|---|---|
-| ![V1 五项免 Key 本地分析报告](docs/screenshots/insights-report.png) | <img src="docs/screenshots/reader-mobile.png" alt="V1 手机端阅读器" width="260"> |
-
-### V2 个人分析展示
-
-展示六张图片。首页按提供者要求保留原貌；其余五张数据图直接编辑提供的 SVG，改写主题名称、时间标签和数据分布，保留原有版式、配色及图表类型。数据图标明“脱敏示例”，不代表个人真实统计，也不与首页中的数值对应。报告排版与当前公开版默认输出可能有所不同。
-
-![个人复盘报告首页，按提供者要求保留原貌](docs/showcase/v2-report-overview.png)
-
-| 主题分布（脱敏示例） | 使用目的（脱敏示例） |
-|---|---|
-| ![已改写类别和分布的主题图](docs/showcase/v2-domain.png) | ![已改写名称和分布的用途图](docs/showcase/v2-aim.png) |
-
-| 每日趋势（脱敏示例） | 阶段主题（脱敏示例） |
-|---|---|
-| ![已改写时间和频率的每日趋势](docs/showcase/v2-daily.png) | ![已改写阶段、主题和占比的热力图](docs/showcase/v2-monthly.png) |
-
-![已改写数值分布的星期与小时活动图，脱敏示例](docs/showcase/v2-hours.png)
-
-这些图片通过本地编辑原素材完成，未调用生成式图片模型。
 
 ## 仓库结构与维护
 
