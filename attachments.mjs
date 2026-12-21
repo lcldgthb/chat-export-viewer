@@ -145,6 +145,7 @@ export function createAttachmentStore(sourceDir) {
     const base = path.posix.basename(decoded.replace(/^sandbox:/, '').replace(/\\/g, '/'));
     const candidates = (byName.get(base) || []).filter(x => datFiles.has(x.id));
     if (!candidates.length) return null;
+    if (candidates.length === 1) return candidates[0].id;
     const byThread = candidates.filter(x => x.thread === conversationId);
     if (byThread.length === 1) return byThread[0].id;
     const byMsg = candidates.filter(x => x.msg === nodeId || x.msg === messageId);

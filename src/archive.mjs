@@ -144,6 +144,7 @@ export function buildArchive({ conversations, inputInfo, sourceDir, outputDir, r
     userImages: { parts: 0, rendered: 0, missing: 0 },
     attachments: { metadata: 0, rendered: 0, copied: 0, missing: 0 },
     sandboxLinks: { total: 0, resolved: 0, missing: 0 },
+    activeBlocked: 0,
     citations: {},
   };
   const validation = {
@@ -229,15 +230,12 @@ export function buildArchive({ conversations, inputInfo, sourceDir, outputDir, r
           if (href.startsWith('sandbox:')) {
             stats.sandboxLinks.total++;
             const id = attachments.resolveSandbox(conv.id, node.id, msg.id, href);
-            const asset = id ? attachments.ensureAsset(id, outputDir) : null;
-            if (!asset) {
+            const info = id ? attachments.getInfo(id) : null;
+            if (!info || !isImageAttachmentType(info.type)) {
               recordMissingSandbox(conv, node, msg, href, alt || '');
               return `<span class="missing-media">图片未随导出保存：${escapeHTML(alt || href)}<small>${escapeHTML(href.slice(0, 220))}</small></span>`;
             }
-            if (!isImageAttachmentType(asset.type)) {
-              stats.sandboxLinks.resolved++;
-              return `<span class="missing-media">引用的附件不是可显示的图片：${escapeHTML(alt || asset.originalName)}</span>`;
-            }
+            const asset = attachments.ensureAsset(id, outputDir);
             stats.sandboxLinks.resolved++;
             resolveMap.images[href] = asset.urlPath;
             return `<img class="chat-image" src="${asset.urlPath}" alt="${escapeHTML(alt || asset.originalName)}" loading="lazy">`;
@@ -255,15 +253,18 @@ export function buildArchive({ conversations, inputInfo, sourceDir, outputDir, r
           if (href.startsWith('sandbox:')) {
             stats.sandboxLinks.total++;
             const id = attachments.resolveSandbox(conv.id, node.id, msg.id, href);
-            const asset = id ? attachments.ensureAsset(id, outputDir) : null;
-            if (!asset) {
+            const info = id ? attachments.getInfo(id) : null;
+            if (!info) {
               recordMissingSandbox(conv, node, msg, href, htmlToText(bodyHTML));
               return `<span class="missing-attachment">${bodyHTML}<small>未随导出保存：${escapeHTML(href.slice(0, 220))}</small></span>`;
             }
-            stats.sandboxLinks.resolved++;
-            if (isActiveAttachmentType(asset.type)) {
-              return `<span class="missing-attachment">${bodyHTML}<small>主动内容（${escapeHTML(asset.type)}）已复制到 assets/media，但不会自动打开</small></span>`;
+            if (isActiveAttachmentType(info.type)) {
+              stats.activeBlocked++;
+              recordMissingSandbox(conv, node, msg, href, htmlToText(bodyHTML));
+              return `<span class="missing-attachment">${bodyHTML}<small>主动内容（${escapeHTML(info.type)}）不会自动打开，也未复制到阅读器</small></span>`;
             }
+            const asset = attachments.ensureAsset(id, outputDir);
+            stats.sandboxLinks.resolved++;
             resolveMap.links[href] = asset.urlPath;
             return `<a class="ui-link" href="${asset.urlPath}" target="_blank" rel="noopener noreferrer">${bodyHTML}</a>`;
           }
@@ -316,6 +317,14 @@ export function buildArchive({ conversations, inputInfo, sourceDir, outputDir, r
         const id = String(att?.id || '').replace(/^sediment:\/\//, '').split('#')[0];
         if (!id || seenAtt.has(id) || renderedImageIds.has(id)) continue;
         seenAtt.add(id);
+        const info = attachments.getInfo(id);
+        if (info && isActiveAttachmentType(info.type)) {
+          stats.attachments.missing++;
+          stats.activeBlocked++;
+          updateMissingAsset(conv, node, msg, { id, name: att.name || att.originalName || '', reference: att.id }, 'active_attachment');
+          chipHTML.push(`<span class="missing-attachment">主动内容附件（${escapeHTML(info.type)}）不会自动打开，也未复制到阅读器：${escapeHTML(String(att.name || id).slice(0, 160))}<small>${escapeHTML(id.slice(0, 160))}</small></span>`);
+          continue;
+        }
         const asset = attachments.ensureAsset(id, outputDir);
         if (!asset) {
           stats.attachments.missing++;
@@ -328,8 +337,6 @@ export function buildArchive({ conversations, inputInfo, sourceDir, outputDir, r
         const name = att.name || att.originalName || asset.originalName;
         if (isImageAttachmentType(asset.type) && (mime.startsWith('image/') || !mime)) {
           chipHTML.push(`<figure class="user-image" data-file-id="${escapeHTML(id.slice(0, 160))}"><img class="chat-image" src="${asset.urlPath}" alt="用户上传的图片：${escapeHTML(String(name).slice(0, 200))}" loading="lazy"></figure>`);
-        } else if (isActiveAttachmentType(asset.type)) {
-          chipHTML.push(`<span class="missing-attachment">附件含主动内容（${escapeHTML(asset.type)}），已复制到本地但不会自动打开：${escapeHTML(String(name).slice(0, 160))}<small>${escapeHTML(asset.publicPath)}</small></span>`);
         } else {
           const size = Number.isFinite(att.size) ? att.size : asset.bytes;
           chipHTML.push(`<a class="attachment-chip" href="${asset.urlPath}" target="_blank" rel="noopener noreferrer"><span>附件：${escapeHTML(String(name).slice(0, 200))}</span><small>${escapeHTML(mime || asset.type)} · ${escapeHTML(formatBytes(size))}</small></a>`);
@@ -531,7 +538,7 @@ export function buildArchive({ conversations, inputInfo, sourceDir, outputDir, r
   addUnrecovered('entity-widgets', 'Entity 实体组件', (refCounts.entity || 0) + (componentUsage.Entity || 0), '显示实体名称与提示信息，不保留在线实体卡片。');
   addUnrecovered('render-fallbacks', '消息兜底为普通 Markdown 显示', validation.renderErrors.length, '原始消息文本仍完整保留，仅部分富格式未还原。');
   addUnrecovered('missing-attachments', '未随导出保存的附件或图片', validation.missingAttachments.length, '已在消息原位显示占位与附件 ID/名称。');
-  addUnrecovered('active-attachments', '主动内容附件未自动打开', [...attachments.assets.values()].filter(a => a && isActiveAttachmentType(a.type)).length, 'HTML/SVG 等主动内容已复制但不会自动打开，需用户自行用外部程序查看。');
+  addUnrecovered('active-attachments', '主动内容附件未自动打开', stats.activeBlocked, 'HTML/SVG 等主动内容附件不会复制到阅读器，也不会自动打开；如需查看请用外部程序打开原始导出中的文件。');
   validation.unrecoveredComponents = unrecovered.filter(x => x.count > 0);
   validation.stats.citations = refCounts;
   validation.stats.components = Object.fromEntries(Object.entries(componentUsage).sort((a, b) => b[1] - a[1]));
