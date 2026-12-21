@@ -21,6 +21,7 @@ const HELP = `LocalChatArchive 第一版校验工具（只读，不修改档案�
 
 校验内容：从源文件独立复算主线、消息数、附件、搜索索引、锚点；如存在 insights/，重新计算并逐字节比对
 summary.json / report.md / index.html / daily.csv / labels.csv，核对每条证据引文与链接；检查离线资源与 CSP。
+正文页由当前版本渲染器从原始导出只读重新生成并比对，仅忽略换行格式差异。请使用兼容的工具、依赖和模板。
 `;
 
 function main() {

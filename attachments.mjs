@@ -49,7 +49,7 @@ const displayName = name => {
   return base.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 200) || '未命名附件';
 };
 
-export function createAttachmentStore(sourceDir) {
+export function createAttachmentStore(sourceDir, { copyAssets = true } = {}) {
   const sourceReal = fs.realpathSync.native(sourceDir);
   let names = readJsonOptional(path.join(sourceDir, 'conversation_asset_file_names.json'));
   if (names == null) names = {};
@@ -121,16 +121,19 @@ export function createAttachmentStore(sourceDir) {
     const record = getInfo(id);
     if (!record) { assets.set(id, null); return null; }
     const rel = `assets/media/${record.safeId}.${record.type}`;
-    const targetDir = path.join(outputDir, 'assets', 'media');
-    fs.mkdirSync(targetDir, { recursive: true });
-    const target = path.join(outputDir, rel);
-    if (!fs.existsSync(target)) {
-      // Independent copy (never a hard link): editing the archive cannot change the original export.
-      fs.copyFileSync(path.join(sourceDir, record.sourceFile), target, fs.constants.COPYFILE_EXCL);
-      const copied = sha256(fs.readFileSync(target));
-      if (copied !== record.sha256) {
-        try { fs.rmSync(target, { force: true }); } catch { /* ignore */ }
-        throw new Error(`附件副本完整性校验失败：${record.safeId}`);
+    // Verification needs the same URLs and fingerprints but must never write to the archive.
+    if (copyAssets) {
+      const targetDir = path.join(outputDir, 'assets', 'media');
+      fs.mkdirSync(targetDir, { recursive: true });
+      const target = path.join(outputDir, rel);
+      if (!fs.existsSync(target)) {
+        // Independent copy (never a hard link): editing the archive cannot change the original export.
+        fs.copyFileSync(path.join(sourceDir, record.sourceFile), target, fs.constants.COPYFILE_EXCL);
+        const copied = sha256(fs.readFileSync(target));
+        if (copied !== record.sha256) {
+          try { fs.rmSync(target, { force: true }); } catch { /* ignore */ }
+          throw new Error(`附件副本完整性校验失败：${record.safeId}`);
+        }
       }
     }
     const entry = { ...record, publicPath: rel, urlPath: '../' + rel.split('/').map(encodeURIComponent).join('/') };

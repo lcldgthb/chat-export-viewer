@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { renderArchivePages } from './archive.mjs';
 import { loadExport } from './input.mjs';
 import { buildModels } from './model.mjs';
 import { isValidTimezone } from './time.mjs';
@@ -163,34 +165,37 @@ export function verifyArchive({ source, output, requireAnalysis = false }) {
     check(payloadOk, `${model.id}: 交互数据占位符未替换或 JSON 无效`);
     check(html.includes('<main id="page-main">') && html.includes('class="page-note"'), `${model.id}: 页面正文模板未正确替换`);
 
-    // Per-message content consistency against the raw export: detects deleted or replaced bodies.
-    const bodies = extractMessageBodies(html);
-    let contentMismatch = 0;
-    for (const entry of [...model.main, ...model.branches]) {
-      const body = bodies.get(entry.anchor);
-      if (!body) { fail(`${model.id}#${entry.anchor}: 找不到消息正文容器`); continue; }
-      const role = entry.message.author?.role;
-      const raw = (Array.isArray(entry.message.content?.parts) ? entry.message.content.parts : []).filter(p => typeof p === 'string').join('\n');
-      const srcChars = contentArray(sourceProjection(raw, role));
-      if (!srcChars.length) continue;
-      const visChars = contentArray(visibleTextFromHtml(body.html));
-      if (!isSubsequence(srcChars, visChars)) {
-        contentMismatch++;
-        if (contentMismatch <= 5) fail(`${model.id}#${entry.anchor}: 可见正文与源消息内容不一致（可能被删除或替换）`);
-        continue;
-      }
-      if (role === 'user' && entry.anchor.startsWith('m') && isPlainUserEntry(entry)) {
-        if (srcChars.join('') !== visChars.join('')) {
-          contentMismatch++;
-          if (contentMismatch <= 5) fail(`${model.id}#${entry.anchor}: 用户消息可见正文与源文本不一致（可能被删除、追加或替换）`);
-        }
-      }
-    }
-    if (contentMismatch > 5) fail(`${model.id}: 共 ${contentMismatch} 条消息正文与源数据不一致`);
   }
   check(leftoverHits === 0, `共 ${leftoverHits} 个页面残留未还原标记`);
   check(vs.codeBlocks === totalCodeBlocks, `validation.stats.codeBlocks ${vs.codeBlocks} != 页面统计 ${totalCodeBlocks}`);
   check(vs.svgDiagrams === totalDiagrams, `validation.stats.svgDiagrams ${vs.svgDiagrams} != 页面统计 ${totalDiagrams}`);
+
+  // Re-render from the raw source with the existing Markdown/DIL rules.
+  // Byte comparison after newline normalization retains operators, task state, URLs and all added text.
+  let renderedPages = 0, contentMismatches = 0;
+  const timezone = validation.settings?.timezone;
+  check(isValidTimezone(timezone), 'validation.settings.timezone 无效，无法核对源消息');
+  if (isValidTimezone(timezone)) {
+    try {
+      renderArchivePages({
+        conversations: rawConvs, inputInfo: loaded.info, sourceDir: source, timezone,
+        repoRoot: fileURLToPath(new URL('../', import.meta.url)),
+        onPage(model, expectedHTML) {
+          renderedPages++;
+          const file = path.join(output, model.page);
+          if (!fs.existsSync(file)) return; // Missing pages are already reported above.
+          const actualHTML = fs.readFileSync(file, 'utf8');
+          if (actualHTML.replace(/\r\n?/g, '\n') !== expectedHTML.replace(/\r\n?/g, '\n')) {
+            contentMismatches++;
+            if (contentMismatches <= 5) fail(model.id + ': 页面正文与源数据渲染结果不一致（可能被删除、追加或替换）');
+          }
+        },
+      });
+      check(renderedPages === models.length, '源消息重新渲染的页面数不一致');
+    } catch (e) { fail('无法从源数据重新渲染页面：' + e.message); }
+  }
+  if (contentMismatches > 5) fail('共 ' + contentMismatches + ' 个页面与源数据渲染结果不一致');
+  checks.content = { renderedPages, mismatches: contentMismatches, sourceRenderChecked: isValidTimezone(timezone) };
 
   // search index
   let badRefs = 0, duplicateEntries = 0;
@@ -373,110 +378,4 @@ function escapeAttr(value) {
 }
 function unescapeAttr(value) {
   return String(value ?? '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-}
-
-function decodeEntitiesText(text) {
-  let s = String(text ?? '');
-  s = s.replace(/&nbsp;/gi, ' ').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'").replace(/&amp;/gi, '&');
-  s = s.replace(/&#x([0-9a-f]+);/gi, (_, hex) => { try { return String.fromCodePoint(parseInt(hex, 16)); } catch { return ' '; } });
-  s = s.replace(/&#(\d+);/g, (_, dec) => { try { return String.fromCodePoint(Number(dec)); } catch { return ' '; } });
-  return s;
-}
-
-/** Letters and digits only: stable under Markdown/HTML syntax changes, sensitive to text edits. */
-function contentArray(text) {
-  return Array.from(String(text ?? '').normalize('NFC').replace(/[^\p{L}\p{N}]/gu, ''));
-}
-
-function isSubsequence(needle, haystack) {
-  if (!needle.length) return true;
-  let i = 0;
-  for (const ch of haystack) {
-    if (ch === needle[i]) i++;
-    if (i === needle.length) return true;
-  }
-  return false;
-}
-
-/** Visible text of a rendered message section, with HTML tags and copy buttons removed. */
-function visibleTextFromHtml(html) {
-  let s = String(html ?? '');
-  s = s.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ');
-  s = s.replace(/<button[^>]*data-copy-code[^>]*>[\s\S]*?<\/button>/gi, ' ');
-  s = s.replace(/<[^>]+>/g, ' ');
-  return decodeEntitiesText(s);
-}
-
-/** Strip markup that never appears as visible characters (link targets, images, DIL tags, expressions). */
-function stripTagsBalanced(text) {
-  let out = '', i = 0;
-  while (i < text.length) {
-    const ch = text[i];
-    if (ch === '<' && /[A-Za-z/!]/.test(text[i + 1] || '')) {
-      let j = i + 1, quote = null, depth = 0;
-      while (j < text.length) {
-        const c = text[j];
-        if (quote) { if (c === '\\') { j += 2; continue; } if (c === quote) quote = null; j++; continue; }
-        if (c === '"' || c === "'" || c === '`') { quote = c; j++; continue; }
-        if (c === '{') { depth++; j++; continue; }
-        if (c === '}') { depth = Math.max(0, depth - 1); j++; continue; }
-        if (c === '>' && depth === 0) { j++; break; }
-        j++;
-      }
-      if (j > text.length || (j === text.length && text[j - 1] !== '>')) {
-        out += ch; i++; continue;
-      }
-      out += ' ';
-      i = j;
-      continue;
-    }
-    out += ch; i++;
-  }
-  return out;
-}
-
-function sourceProjection(raw, role) {
-  let s = String(raw ?? '');
-  s = s.replace(/\uE200[\s\S]*?\uE201/g, ' ');
-  s = s.replace(/!\[[^\]]*\]\([^)]*\)/g, ' ');
-  s = s.replace(/\]\([^)]*\)/g, '] ');
-  if (role === 'assistant') {
-    s = stripTagsBalanced(s);
-    for (let i = 0; i < 8; i++) {
-      const next = s.replace(/\{[^{}]*\}/g, ' ');
-      if (next === s) break;
-      s = next;
-    }
-  }
-  return decodeEntitiesText(s);
-}
-
-function isPlainUserEntry(entry) {
-  const m = entry.message;
-  const parts = Array.isArray(m.content?.parts) ? m.content.parts : [];
-  if (parts.some(p => typeof p !== 'string')) return false;
-  if ((m.metadata?.attachments || []).length) return false;
-  const raw = parts.join('\n');
-  return !/[`*_#\[\]<>|~\\$&]|https?:\/\/|(^|\n)\s*(?:[-+*]|\d+\.)\s|(^|\n)\s*>/.test(raw);
-}
-
-/** Map anchor → { role, html } for main sections and branch chunks of a generated page. */
-function extractMessageBodies(html) {
-  const out = new Map();
-  const mainPart = html.split('<details class="other-branches"')[0];
-  for (const m of mainPart.matchAll(/<section class="(user-message|assistant-message)" id="(m\d+)"[^>]*>([\s\S]*?)<\/section>/g)) {
-    out.set(m[2], { role: m[1] === 'user-message' ? 'user' : 'assistant', html: m[3] });
-  }
-  if (html.includes('<details class="other-branches"')) {
-    const branchPart = html.split('<details class="other-branches"')[1] || '';
-    const chunks = branchPart.split('<div class="branch-message"').slice(1);
-    for (const chunk of chunks) {
-      const hm = /^ id="(b\d+)"/.exec(chunk);
-      if (!hm) continue;
-      const role = /class="branch-meta">其他分支 · 用户/.test(chunk) ? 'user' : 'assistant';
-      const body = chunk.split('<p class="page-note">')[0].split('<details class="original-source"')[0];
-      out.set(hm[1], { role, html: body });
-    }
-  }
-  return out;
 }

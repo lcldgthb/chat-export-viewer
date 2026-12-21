@@ -29,7 +29,7 @@
 
 - **Node.js 20 或更高版本**（依赖 `marked` 18 与 `highlight.js` 11 要求 Node ≥ 20）。
 - 已实测环境：Windows 11（10.0.26200）+ Node.js 22.23.4 + npm 10.9.9；浏览器验证使用 Chrome 159（无头模式，经 Playwright-core 1.66.1 驱动）。
-- **Node.js 24 是交接文档给出的基线，但本次开发机没有安装 Node 24，未实测**；Linux / macOS 启动脚本已提供但未在真实机器上实测。其他版本、系统与浏览器只有经过实测后才会写入“已支持”。
+- 已补充 Windows + Node.js 24.15.0 的独立验收，详见[修复复验记录](docs/ACCEPTANCE-FIXES-2026-12-21.md)。Linux / macOS 启动脚本尚未在真机实测，其他版本、系统与浏览器的支持以实际验证记录为准。
 - 安装依赖需要联网一次（`npm ci`）；**生成档案和阅读档案都可以完全断网进行**。
 
 ## 快速开始
@@ -171,13 +171,16 @@ npm run verify:archive -- --source ./examples/demo-export --output ./local-outpu
 ## 测试与验证
 
 ```bash
-npm test          # Node 内置测试运行器：契约测试、变体、边界、渲染安全、规则单测、启动器与演示
+npm test          # 包含正文一致性、Markdown 兼容和远程地址脱敏回归
+npm run test:acceptance   # 独立验收，失败时返回非零退出码
 npm run test:browser -- --reader ./local-output/reader --full ./local-output/full   # 可选的真实浏览器检查
 ```
 
 - 契约测试 `test/handoff.test.mjs` 与交接文档第 9 节的验收代码逐字一致，并纳入 `npm test`。
 - 真实浏览器检查需要本机可用的 `playwright-core` 与 Chrome/Chromium/Edge；本仓库**不把它列为运行依赖**。通过环境变量 `LCA_PLAYWRIGHT` 指向包含 `node_modules/playwright-core` 的目录（可选 `LCA_CHROMIUM` 指定浏览器可执行文件）。未安装时会以退出码 2 明确跳过，不会伪装通过。
 - 本次实际执行的命令、退出状态、浏览器与系统版本、截图和未测项记录在 [docs/VERIFICATION.md](docs/VERIFICATION.md)。
+
+正文校验会使用当前版本的渲染器，从原始导出只读重新生成预期页面并比对，允许 LF / CRLF 换行差异。代码、公式符号、任务状态、链接和新增文字都参与检查。请使用与生成档案兼容的工具、依赖、模板和原始导出。它验证本工具的转换结果，无法补回导出包中缺失的内容。
 
 ## 截图（全部来自虚构演示数据）
 

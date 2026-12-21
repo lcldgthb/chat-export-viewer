@@ -10,6 +10,7 @@
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
+    "test:acceptance": "node scripts/acceptance-review.mjs",
     "build:archive": "node build-archive.mjs",
     "verify:archive": "node verify-archive.mjs",
     "start": "node launcher.mjs",

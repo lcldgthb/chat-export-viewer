@@ -28,8 +28,10 @@ Turn an extracted ChatGPT data export into a **fully offline, searchable static 
 
 - **Node.js 20+** (required by `marked` 18 and `highlight.js` 11).
 - Tested: Windows 11 (10.0.26200), Node.js 22.23.4, npm 10.9.9; browser checks with Chrome 159 headless via Playwright-core 1.66.1.
-- Node.js 24 was the handoff baseline but was not installed on the development machine and is **not tested**. Linux/macOS start scripts are provided but not tested on real Linux/macOS hosts. Unlisted versions, OSes and browsers are not claimed as supported.
+- Independent acceptance also passed on Windows with Node.js 24.15.0; see the [fix verification record](docs/ACCEPTANCE-FIXES-2026-12-21.md). Linux/macOS start scripts have not been tested on real Linux/macOS hosts. Support for other environments depends on actual verification.
 - Installing dependencies needs network once (`npm ci`); building and reading archives work fully offline.
+
+Content verification reconstructs expected pages from the original export with the current renderer, without writing files. It compares complete pages while allowing LF/CRLF differences, preserving checks on code, operators, task state, links and added text. Use compatible tool versions, dependencies, templates and the original export. This checks this tool's output and cannot recover content missing from the export. Run `npm run test:acceptance` for the independent acceptance cases.
 
 ## Quick start
 

@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // Runs only on fictional data and writes results under ignored local-output/.
-// Kept separate from npm test while the documented acceptance failures are unresolved.
+// Supplemental release acceptance. Core regressions also run in test/content-integrity.test.mjs.
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const outputRoot = path.join(repo, 'local-output');
 fs.mkdirSync(outputRoot, { recursive: true });
@@ -76,7 +76,7 @@ function testReleaseChecker() {
     if (!withDummyCredential) record('原问题1，普通 origin 允许通过', r.status === 0 && v.passed === true, { status: r.status, errors: v.errors });
     else record('远程 URL 测试凭据不得出现在输出', !(r.stdout + r.stderr).includes(marker),
       { status: r.status, markerVisibleInResult: JSON.stringify(v.remotes).includes(marker),
-        warningIsMasked: v.warnings.some(w => w.includes('***@')) });
+        warningsContainNoCredential: !v.warnings.some(w => w.includes(marker)) });
   }
 }
 testReleaseChecker();

@@ -48,11 +48,30 @@ function walkDirs(dir, depth = 0) {
 }
 walkDirs(repoRoot);
 const remoteNames = git(['remote']).trim().split('\n').filter(Boolean);
-const remotes = remoteNames.map(name => `${name} ${git(['remote', 'get-url', name]).trim()}`);
-for (const entry of remotes) {
-  // Never print credentials embedded in a remote URL.
-  if (/\/\/[^/@\s]+@/.test(entry)) warnings.push(`远程地址包含疑似凭据，请检查 git remote 配置：${entry.replace(/\/\/[^/@\s]+@/, '//***@')}`);
+// Strip credentials before storing the address in any report or warning.
+function displayRemoteURL(raw) {
+  try {
+    const url = new URL(raw);
+    const redacted = !!(url.username || url.password || url.search || url.hash);
+    if (!redacted) return { value: raw, redacted: false };
+    url.username = '';
+    url.password = '';
+    url.search = '';
+    url.hash = '';
+    return { value: url.href, redacted: true };
+  } catch {
+    // A malformed scheme URL cannot be safely separated into host and credentials.
+    if (raw.includes('://')) return { value: '[invalid remote URL]', redacted: true };
+    // Ordinary scp-style SSH addresses have no password field.
+    const value = raw.replace(/[?#][\s\S]*$/, '');
+    return { value, redacted: value !== raw };
+  }
 }
+const remotes = remoteNames.map(name => {
+  const address = displayRemoteURL(git(['remote', 'get-url', name]).trim());
+  if (address.redacted) warnings.push('远程地址已隐藏用户信息、查询参数或片段：' + name);
+  return name + ' ' + address.value;
+});
 
 // 3. Secret / private-identifier scan over tracked text files.
 const secretPatterns = [

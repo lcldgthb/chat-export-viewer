@@ -127,19 +127,13 @@ function extractHeadings(html) {
 
 const safeJSON = obj => JSON.stringify(obj).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 
-/**
- * Build the reader (and optional insights) into an already-created staging directory.
- * @returns {{stats: object, validation: object}}
- */
-export function buildArchive({ conversations, inputInfo, sourceDir, outputDir, repoRoot, analysis, timezone }) {
+// Stream the same page rendering to disk or a read-only comparison callback.
+function renderPages({ conversations, inputInfo, sourceDir, outputDir, repoRoot, analysis, timezone, copyAssets, onPage }) {
   const here = repoRoot;
-  fs.mkdirSync(path.join(outputDir, 'pages'), { recursive: true });
-  fs.mkdirSync(path.join(outputDir, 'assets', 'media'), { recursive: true });
-  fs.mkdirSync(path.join(outputDir, 'vendor'), { recursive: true });
 
   const models = buildModels(conversations);
   const modelById = new Map(models.map(m => [m.id, m]));
-  const attachments = createAttachmentStore(sourceDir);
+  const attachments = createAttachmentStore(sourceDir, { copyAssets });
 
   const stats = {
     conversations: conversations.length,
@@ -482,7 +476,7 @@ export function buildArchive({ conversations, inputInfo, sourceDir, outputDir, r
     const pageHTML = shell.replace(/\[\[([A-Z]+)\]\]/g, (_, key) => { if (!(key in fields)) throw new Error('未知页面模板字段：' + key); return fields[key]; });
     stats.svgDiagrams += (pageHTML.match(/class="original-diagram"/g) || []).length;
     stats.codeBlocks += (pageHTML.match(/<div class="code-block"/g) || []).length;
-    fs.writeFileSync(path.join(outputDir, model.page), pageHTML);
+    onPage(model, pageHTML);
     stats.pages++;
     const createdMs = parseTimestamp(conv.create_time);
     const updatedMs = parseTimestamp(conv.update_time);
@@ -564,6 +558,26 @@ export function buildArchive({ conversations, inputInfo, sourceDir, outputDir, r
   validation.stats.renderErrors = validation.renderErrors.length;
   if (validation.renderErrors.length) validation.notes.push(`有 ${validation.renderErrors.length} 条消息发生兜底渲染，详见 renderErrors。`);
   if (!validation.missingAttachments.length) validation.notes.push('消息正文引用的图片指针与元数据附件 ID 均在导出目录中找到了对应 .dat 文件。');
+
+  return { stats, validation, catalogs, messagesSearch, assetFingerprint };
+}
+
+/** Render expected pages from the raw export without creating directories or copying assets. */
+export function renderArchivePages(options) {
+  return renderPages({ ...options, copyAssets: false, analysis: false });
+}
+
+/** Build into a new staging directory. The source export is always read-only. */
+export function buildArchive(options) {
+  const { conversations, inputInfo, outputDir, repoRoot, analysis, timezone } = options;
+  const here = repoRoot;
+  fs.mkdirSync(path.join(outputDir, 'pages'), { recursive: true });
+  fs.mkdirSync(path.join(outputDir, 'assets', 'media'), { recursive: true });
+  fs.mkdirSync(path.join(outputDir, 'vendor'), { recursive: true });
+  const { stats, validation, catalogs, messagesSearch } = renderPages({
+    ...options, copyAssets: true,
+    onPage: (model, html) => fs.writeFileSync(path.join(outputDir, model.page), html),
+  });
 
   // --- shared runtime and styles ---
   const moduleCode = name => fs.readFileSync(path.join(here, name), 'utf8').replace(/^import .*?;\r?\n/gm, '').replace(/^export /gm, '');
