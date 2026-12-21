@@ -1,0 +1,56 @@
+# Dependencies and local build artifacts
+node_modules/
+local-output/
+archive-output/
+sample-output/
+analysis-output/
+.analysis/
+__pycache__/
+*.log
+*.tmp
+*.tsbuildinfo
+
+# Local exports, archives and personal data must never be committed.
+# Only the reviewed fictional files under examples/demo-export/ are allowed.
+/exports/
+/exports-*/
+/conversations.json
+/conversations-*.json
+/export_manifest.json
+/conversation_asset_file_names.json
+/library_files.json
+*.dat
+/insights/
+/verification.json
+/validation.json
+/catalog.js
+/search-text.js
+/pages/
+/assets/
+/vendor-out/
+
+# Secrets and local environment files
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+.credentials/
+secrets/
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local scratch
+/tmp/
+/scratch/
+/test-output/
+/playwright-report/
+/test-results/

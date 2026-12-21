@@ -1,0 +1,50 @@
+:root{color-scheme:light;--ink:#212121;--muted:#6c6c6c;--line:#e5e5e5;--sidebar:#f8f8f8;--accent:#0f766e}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:white;color:var(--ink);font:15px/1.7 "Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;overflow:hidden}
+button,input{font:inherit}
+button{cursor:pointer}
+#sidebar{position:fixed;inset:0 auto 0 0;width:332px;display:flex;flex-direction:column;gap:12px;padding:20px 14px 14px;background:var(--sidebar);border-right:1px solid #ececec;z-index:12}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px;font-size:18px;font-weight:600}
+.brand svg{width:23px;height:23px}
+.brand small{margin-left:auto;font-size:11px;color:var(--muted);font-weight:400}
+.search-box{display:flex;flex-direction:column;gap:6px;padding:0 2px}
+.search-box input{width:100%;padding:9px 11px;border:1px solid #d9d9d9;border-radius:9px;background:white;color:var(--ink);font-size:13.5px;line-height:1.6}
+.search-box input:focus{outline:2px solid rgba(15,118,110,.35);outline-offset:1px;border-color:var(--accent)}
+.search-meta{padding:0 4px;color:var(--muted);font-size:11px;line-height:1.5}
+.toc-panel{padding:0 4px;border-top:1px solid #ececec;border-bottom:1px solid #ececec;padding-top:8px;padding-bottom:8px}
+.toc-panel>summary{cursor:pointer;padding:2px 4px;color:#555;font-size:12px;font-weight:600}
+#toc{display:flex;flex-direction:column;gap:1px;max-height:24vh;overflow:auto;margin-top:6px}
+.toc-link{padding:5px 8px;border-radius:6px;color:#555;font-size:12px;line-height:1.55;text-decoration:none}
+.toc-link:hover{background:#ebebeb;color:#111}
+.toc-link.depth-3{padding-left:20px;color:#777}
+.sidebar-content{flex:1;min-height:0;overflow:auto;padding:0 2px 8px}
+.section-label{padding:8px 6px 6px;color:var(--muted);font-size:11.5px}
+.chat-item,.search-result{display:flex;flex-direction:column;gap:3px;width:100%;margin:0 0 4px;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:var(--ink);text-align:left;font:inherit}
+.chat-item:hover,.search-result:hover{background:#ebebeb}
+.chat-item.active{background:#e7e7e7}
+.chat-title{font-size:13.5px;font-weight:600;line-height:1.5;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.chat-meta{color:var(--muted);font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+.empty-hint{margin:4px 8px 10px;color:var(--muted);font-size:12px;line-height:1.7}
+.search-result{padding:10px;border:1px solid #e7e7e7;background:#fff;margin-bottom:7px}
+.search-result:hover{border-color:#d8d8d8;background:#fff}
+.result-head{display:flex;align-items:center;gap:7px;min-width:0}
+.result-title{flex:1;min-width:0;font-size:13px;font-weight:600;line-height:1.45;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.result-role{flex-shrink:0;padding:1px 5px;border-radius:4px;background:#f1f1f1;color:#555;font-size:10.5px;line-height:1.5}
+.result-role.role-user{background:#e0f2fe;color:#075985}
+.result-role.role-assistant{background:#dcfce7;color:#166534}
+.result-role.role-branch{background:#fef3c7;color:#92400e}
+.result-meta{color:var(--muted);font-size:10.5px;line-height:1.4}
+.result-snippet{color:#444;font-size:12px;line-height:1.65;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.result-snippet mark,.search-result mark{background:#fde68a;color:inherit;padding:0 1px;border-radius:2px}
+.sidebar-foot{padding:6px 6px 0;border-top:1px solid #ececec;color:var(--muted);font-size:11px;line-height:1.6}
+#chat-frame{position:fixed;inset:0 0 0 332px;width:calc(100% - 332px);height:100vh;border:0;background:white}
+#mobile-menu{display:none;position:fixed;top:10px;left:10px;z-index:18;padding:6px 10px;border:1px solid #d8d8d8;border-radius:8px;background:rgba(255,255,255,.94);color:var(--ink);font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+@media(max-width:900px){
+  #sidebar{transform:translateX(-100%);width:min(320px,88vw);z-index:25;box-shadow:8px 0 30px rgba(0,0,0,.12)}
+  body.sidebar-open #sidebar{transform:translateX(0)}
+  body.sidebar-open::after{content:"";position:fixed;inset:0;z-index:22;background:rgba(0,0,0,.28)}
+  #chat-frame{inset:0;width:100%}
+  #mobile-menu{display:block}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}

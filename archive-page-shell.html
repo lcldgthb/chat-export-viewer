@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; font-src 'self' file: data:; connect-src 'none'; base-uri 'none'; object-src 'none'">
+<title>[[TITLE]] · 聊天记录</title>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/chat.css">
+</head>
+<body class="archive-page">
+<div class="frame">
+<header><h1>[[TITLE]]</h1><div class="actions"><a class="header-back" href="../index.html" target="_top">全部对话</a><button id="restore" type="button">恢复导出状态</button><button id="print" type="button">打印 / PDF</button></div></header>
+<main id="page-main">
+[[BODY]]
+</main>
+</div>
+<div id="notice" role="status" aria-live="polite"></div>
+<dialog id="figure-dialog" aria-label="放大查看"><div class="dialog-bar"><span id="figure-title">原始图示</span><button type="button" data-close>关闭</button></div><div id="figure-host"></div></dialog>
+<dialog id="answers-dialog" aria-label="本地整理的测试答案"><div class="dialog-bar"><span>答案已整理，可复制到聊天中继续讨论</span><button type="button" data-close>关闭</button></div><textarea id="answer-export" aria-label="整理后的答案"></textarea><button id="copy-answers" type="button">复制全部答案</button></dialog>
+<script id="chat-payload" type="application/json">[[PAYLOAD]]</script>
+<script src="../vendor/marked.umd.js"></script>
+<script src="../vendor/katex/katex.min.js"></script>
+<script src="../vendor/katex/auto-render.min.js"></script>
+<script src="../assets/archive-runtime.js"></script>
+</body>
+</html>
