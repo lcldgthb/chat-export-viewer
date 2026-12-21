@@ -48,3 +48,9 @@ button{cursor:pointer}
   #mobile-menu{display:block}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.sidebar-insights{padding:0 2px 8px}
+.sidebar-insights:empty{display:none}
+.insights-link{display:flex;flex-direction:column;gap:1px;padding:9px 10px;border:1px solid #cde7e2;border-radius:9px;background:#f0f9f7;color:#0f5f59;text-decoration:none;font-size:13px;line-height:1.5}
+.insights-link:hover{background:#e3f4f0}
+.insights-link small{font-size:11px;color:#5b7a76}

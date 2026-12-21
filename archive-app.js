@@ -88,7 +88,8 @@
     if (opts && opts.goto) params.set('goto', opts.goto);
     if (opts && opts.query) params.set('q', opts.query);
     const qs = params.toString();
-    return `pages/${encodeURIComponent(conv.id)}.html` + (qs ? '?' + qs : '') + (opts && opts.goto ? '#' + encodeURIComponent(opts.goto) : '');
+    const page = conv.page || `pages/${encodeURIComponent(conv.id)}.html`;
+    return page + (qs ? '?' + qs : '') + (opts && opts.goto ? '#' + encodeURIComponent(opts.goto) : '');
   }
 
   function selectConversation(conv, opts = {}) {
@@ -232,10 +233,10 @@
     foot.textContent = `${s.conversations || conversations.length} 段对话 · ${(s.mainMessages && s.mainMessages.total ? s.mainMessages.total : '')} 条主线消息 · 完全离线`;
   }
 
-  // Initial state: allow ?chat=<id>&goto=<msg>&q=<kw>; default to the approved lock sample conversation.
+  // Initial state: allow ?chat=<id>&goto=<msg>&q=<kw>; otherwise open the most recently updated conversation.
   const params = new URLSearchParams(location.search);
   const requested = params.get('chat');
-  const first = (requested && byId.get(requested)) || byId.get(catalog.featured || '') || conversations[0];
+  const first = (requested && byId.get(requested)) || conversations[0];
   if (first) {
     selectedId = first.id;
     frame.src = pageUrl(first, { goto: params.get('goto') || '', query: params.get('q') || '' });
