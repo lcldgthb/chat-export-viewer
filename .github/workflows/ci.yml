@@ -27,6 +27,8 @@ jobs:
         run: npm test
       - name: Independent acceptance regressions
         run: npm run test:acceptance
+      - name: V2 AI end-to-end simulation (fake transport, no real key)
+        run: npm run test:ai
       - name: Build and verify reader-only demo
         run: |
           node build-archive.mjs --source ./examples/demo-export --output ./ci-out/reader
@@ -36,4 +38,4 @@ jobs:
           node build-archive.mjs --source ./examples/demo-export --output ./ci-out/full --analysis --timezone Asia/Shanghai
           node verify-archive.mjs --source ./examples/demo-export --output ./ci-out/full --require-analysis
       - name: Release hygiene check
-        run: node scripts/check-release.mjs
+        run: npm run check:release

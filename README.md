@@ -2,13 +2,15 @@
 
 把已解压的 ChatGPT 聊天记录变成**可全文搜索的离线网页**。打开 `index.html`，就能从关键词跳回原对话，查看代码、公式、图片和分支。导出包里缺失的资源会在原位置标明。
 
-默认只生成阅读器。想回顾自己的提问和学习习惯，可以加 `--analysis` 生成本地报告，点击证据回到原消息。**这两种用法都无需 API Key。**
+默认只生成阅读器。想回顾自己的提问和学习习惯，可以加 `--analysis` 生成本地报告，点击证据回到原消息。**这两种用法都无需 API Key、完全离线。**
+
+第二版（V2）新增**可选的 AI 深度分析**：由你自行配置 OpenAI 兼容的 HTTPS 服务地址、模型名称和服务专用 API Key；先在终端本地预览选区、脱敏文本、批次与费用估算，只有输入当次确认短语后才会把明确选中的脱敏片段发给你指定的服务，生成可离线阅读的 AI 报告，并能点回原话。V2 不改变前两种离线用法。
 
 > **非官方项目**：本项目与 OpenAI / ChatGPT 没有任何隶属、赞助或背书关系。“ChatGPT”仅用于说明可读取的导出数据来源。请勿将本工具用于冒充官方产品。
 
-[English README](README_EN.md) · [隐私说明](PRIVACY.md) · [安全说明](SECURITY.md) · [第三方声明](THIRD_PARTY_NOTICES.md) · [更新日志](CHANGELOG.md) · [验证记录](docs/VERIFICATION.md)
+[English README](README_EN.md) · [隐私说明](PRIVACY.md) · [安全说明](SECURITY.md) · [第三方声明](THIRD_PARTY_NOTICES.md) · [更新日志](CHANGELOG.md) · [V1 验证记录](docs/VERIFICATION.md) · [V2 验证记录](docs/V2_VERIFICATION.md)
 
-**第一次使用**　解压 ChatGPT 导出包，安装下方列出的 Node.js 环境。Windows 用户可双击 `start-windows.cmd`，选择解压目录和一个尚不存在的输出目录，最后直接回车。
+**第一次使用**　解压 ChatGPT 导出包，安装下方列出的 Node.js 环境。Windows 用户可双击 `start-windows.cmd`，选择解压目录和一个尚不存在的输出目录，最后直接回车。只想离线还原或做本地规则分析时不需要任何 API Key；AI 深度分析需要你另外配置自己的 Key，见[方式三](#方式三ai-深度分析v2自备-key)。
 
 ## 功能一览
 
@@ -16,6 +18,7 @@
 |---|---|---|---|
 | **默认：仅还原聊天记录** | 直接构建，或启动器直接回车 | 不需要，不联网 | `index.html`、`pages/`、`assets/`、`vendor/`、`catalog.js`、`search-text.js`、`validation.json`、`第三方许可.txt` |
 | **可选：附加五项本地分析** | 构建时加 `--analysis`，或启动器第 3 问输入 `y` | 不需要，不联网 | 额外生成 `insights/index.html`、`report.md`、`summary.json`、`daily.csv`、`labels.csv` |
+| **可选：AI 深度分析（V2）** | 独立命令 `analyze-ai.mjs`：先 `--list` / `--preview` 本地预览，再 `--send` 在交互式终端输入确认短语 | 需要你自己的服务专用 Key（`LOCALCHAT_API_KEY` + `LOCALCHAT_KEY_FOR`）；仅发送到用户指定的 HTTPS 地址 | 独立结果目录 `index.html`、`report.md`、`summary.json`、`coverage.json`，同级私有状态目录 `.ai-state` |
 
 - **默认阅读器**：对话列表、全文搜索与定位高亮、章节导航、主线与折叠分支、Markdown、代码高亮、KaTeX 公式、表格、图片、附件、引用标记、SVG 图示和已支持的本地交互组件；缺失资源原位显示占位。
 - **五项本地分析**（全部由本机规则计算，**不调用模型、不读取 API Key**）：
@@ -24,15 +27,16 @@
   3. 思维方式观察：追问原理、要求验证、比较方案三类有明确措辞的信号；
   4. 学习习惯观察：索要练习、主动复习、自述尝试并请求反馈三类信号；
   5. 个人分析报告：本地 HTML + Obsidian 友好的 Markdown + JSON + CSV，包含数字、原文短引、可点击回链、限制与可验证建议。
-- **隐私**：所有处理都在本机完成。V1 没有任何模型接口、没有网络请求、不会读取或写出环境变量里的密钥；生成结果先在临时目录完成自检，通过后才发布到全新输出目录，不覆盖已有目录。
-- **[V2 开发计划](docs/V2_HANDOFF.md)**　拟增加独立的 AI 分析命令，支持自定义 OpenAI 兼容地址、模型和用户自备的 API Key。用户可先在本地预览，逐次确认后才发送选中的内容。当前版本尚未实现此命令，`--analysis` 始终保持离线。
+- **V2 AI 深度分析（可选、默认关闭）**：独立的 `analyze-ai.mjs`，支持自定义 OpenAI 兼容 HTTPS 服务根地址、模型名与专用 Key；本地选区、脱敏、批次/预算/费用估算与预览，交互式终端显式确认后才发送；第一轮分批分类与提取观察，第二轮仅用已核验候选与本地指标综合（需单独确认）；断点恢复不重发已成功批次，不静默重发待核对批次；生成无脚本、无远程资源的离线 HTML/Markdown/JSON 报告，每条观察带本地核验的短引与回链。详见[方式三](#方式三ai-深度分析v2自备-key)。
+- **隐私**：V1 两种模式（默认还原与 `--analysis`）完全离线：没有模型接口、没有网络请求、不读取 Key。V2 在确认发送前同样不读 Key、不联网；只有 `--send` / `--resume --send` 在交互式终端确认后才读取 `LOCALCHAT_API_KEY` 与 `LOCALCHAT_KEY_FOR`，只向该服务发送明确选中、经本地脱敏的片段。所有生成结果先在同级临时目录完成自检，通过后才原子发布到全新输出目录，不覆盖已有目录。
 
 ## 环境要求
 
 - **Node.js 20 或更高版本**（依赖 `marked` 18 与 `highlight.js` 11 要求 Node ≥ 20）。
 - 已实测环境：Windows 11（10.0.26200）+ Node.js 22.23.4 + npm 10.9.9；浏览器验证使用 Chrome 159（无头模式，经 Playwright-core 1.66.1 驱动）。
 - 已补充 Windows + Node.js 24.15.0 的独立验收，详见[修复复验记录](docs/ACCEPTANCE-FIXES-2026-12-21.md)。Linux / macOS 启动脚本尚未在真机实测，其他版本、系统与浏览器的支持以实际验证记录为准。
-- 安装依赖需要联网一次（`npm ci`）；**生成档案和阅读档案都可以完全断网进行**。
+- 安装依赖需要联网一次（`npm ci`）；**生成档案和阅读档案都可以完全断网进行**。V2 的列表、预览、脱敏、预算估算与报告阅读也完全离线；只有 AI 发送步骤会访问你指定的 HTTPS 服务。
+- V2 的真实 HTTPS 服务**尚未做在线联调**：自动化测试只使用虚构数据、假密钥与注入式模拟传输（报告会标明“模拟传输测试报告”）。不同兼容服务的参数差异、价格、留存政策与输出质量需要你自行核实。
 
 ## 快速开始
 
@@ -70,6 +74,68 @@ npm run build:archive -- --source ./examples/demo-export --output ./local-output
 npm run verify:archive -- --source ./examples/demo-export --output ./local-output/reader
 ```
 
+### 方式三：AI 深度分析（V2，自备 Key）
+
+V2 的命令是 `analyze-ai.mjs`，与 V1 完全分离：V1 入口不会加载联网模块，`build-archive.mjs --ai` 仍会被拒绝；`--analysis` 始终离线。
+
+**第 1 步：本地选区与预览（不读 Key、不联网、不写含正文文件）**
+
+```bash
+node analyze-ai.mjs --source ./examples/demo-export --archive ./local-output/reader --list
+node analyze-ai.mjs --source ./examples/demo-export --archive ./local-output/reader --preview --conversation demo-algo --from 2026-11-02 --to 2026-11-02 --base-url https://gateway.example/v1 --model demo-model
+```
+
+- `--list` 只列出会话本地编号（C1…）、真实 ID、日期范围、条数与本地消息编号（U01…），不打印正文；可用 `--conversation`、`--from`、`--to`、`--domain`、`--purpose`、`--exclude` 筛选。
+- 不同条件取交集，同一维度逗号列表取并集；默认空选，只有显式 `--all` 才选择全量；带日期筛选时不包含无有效时间的消息；`--exclude U01`、`--exclude U01.2`、`--exclude C1#m0` 优先排除。拼错、空值、无效日期、未知会话/编号/片段都会报错，不会自动放宽。
+- `--preview` 是默认模式。非交互终端只显示安全摘要（计数、排除原因、批次、token/费用估算、确认短语），不显示正文。交互式终端可输入 `v U01` / `v B01` 查看最终待发脱敏文本或完整请求体、`x U01` 排除并重算、`r` 重算、`q` 结束。没有 Key 也能完整预览。
+
+**第 2 步：配置你自己的服务专用 Key（只在确认发送后才读取）**
+
+Bash：
+
+```bash
+export LOCALCHAT_API_KEY='你的服务专用Key'
+export LOCALCHAT_KEY_FOR='https://gateway.example/v1'   # 必须与规范化后的服务根地址（含路径）完全一致
+```
+
+PowerShell：
+
+```powershell
+$env:LOCALCHAT_API_KEY='你的服务专用Key'
+$env:LOCALCHAT_KEY_FOR='https://gateway.example/v1'
+```
+
+- `--base-url` 是完整的 HTTPS 服务根路径；程序去掉末尾斜杠后只追加一次 `/chat/completions`，保留端口、代理子路径与版本号，**不会自动补 `/v1`**。如果已填写完整接口路径会报错并提示只填根路径。
+- 只接受 HTTPS；拒绝内嵌账号密码、查询参数、片段、反斜杠、控制字符、歧义路径与疑似内嵌密钥的地址。保留 TLS 校验，拒绝所有重定向。
+- 不会读取 `OPENAI_API_KEY` 等其他变量，不自动读取 `.env`，不接受命令行传 Key。`LOCALCHAT_KEY_FOR` 不匹配时零请求。换服务需要重新配置这两个变量并重新确认。
+- 只支持非流式 Chat Completions：请求体只包含 `model`、`messages`、`stream:false` 与一个输出上限字段（默认 `max_completion_tokens`，可用 `--limit-field max_tokens` 按服务文档显式切换，二者不同时发送）。不假设服务支持 `response_format`、工具或特定 SDK。
+
+**第 3 步：发送（必须在交互式终端输入当次确认短语）**
+
+```bash
+node analyze-ai.mjs --source ./examples/demo-export --archive ./local-output/reader --send --output ./local-output/insights-ai/run-01 --conversation demo-algo --from 2026-11-02 --to 2026-11-02 --base-url https://gateway.example/v1 --model demo-model
+```
+
+- `--send` 会在同一进程重新预览，显示完整目标 URL、模型、数据范围、排除与未处理数量、批次、最大请求数、token 估算方法、费用或“费用未知”、限额、确认短语，并可用 `v <U01|B01>` 查阅每批确切内容。
+- 只有显式输入当次确认短语才会读取 Key 并发送；直接回车、输入其他内容、非交互输入（管道/重定向）、取消、缺 Key、绑定不匹配、档案校验失败或范围为空均为 **0 次请求**。没有 `--yes` 或自动试连。
+- 确认只对冻结的实际请求有效：完整地址、模型、输出上限字段与值、来源/档案指纹、脱敏字节、提示词版本、上下文、批次、预算任一项变化都会改变确认短语，必须重新预览确认。
+- 第一轮按已确认的固定计划顺序发送；第二轮综合请求内容在收到第一轮结果后才生成，必须**单独预览并确认**。取消综合轮会生成明确标注“局部报告”的结果。
+- 限额（均为正整数，可在预览前调整）：`--max-requests 4`（全程请求数，含重试与综合轮）、`--max-input-bytes 12000`（每批完整请求体字节上限）、`--max-output-tokens 2048`（每次输出上限）、`--max-total-tokens 24000`（全程本地预算）。批次预留超出请求或 tokens 限额会在发送前拒绝；综合轮预算不足时会跳过并生成局部报告。每次请求前先在状态中预扣额度，收到可信用量后对账；没有用量时保留预扣；401/403 立即停止不重试；429 最多重试一次且计入请求与预算；超时、断线、5xx 或中断导致计费不明时标记“待核对”，**不会静默重发**。
+- 费用估算：提供经核实的每百万输入/输出单价与币种（`--price-input`、`--price-output`、`--currency`）时按 `(输入估算 × 输入单价 + 最大输出 × 输出单价) / 1000000` 逐批求和并显示币种；未提供时显示“费用未知”，不当作 0、不承诺账单上限。设置 `--max-cost` 但缺少单价/币种时禁止发送。token 数使用本地估算（CJK 每字 1 token、其余每 4 字符 1 token 加包装开销），无匹配分词器，实际可能有 ±30% 以上误差。
+- 输出是必须尚不存在的新目录，与导出源、档案互不包含；先写同级临时目录并通过自检后原子发布 `index.html`、`report.md`、`summary.json`、`coverage.json`。同级私有状态目录 `.run-01.ai-state/` 只保存计划摘要、哈希、账本与已核验的结构化结果，不保存密钥、认证头、完整请求或原始响应。
+
+**取消与恢复**
+
+- 取消：预览输入 `q`；确认提示直接回车或输入其他内容；Ctrl+C 会停止派发后续批次。
+- 恢复：`node analyze-ai.mjs --resume ./local-output/insights-ai/.run-01.ai-state --send`。恢复会重新校验源、档案指纹、计划哈希、批次内容哈希、状态结构与账本，显示已用/剩余额度并**重新要求确认短语**；已成功批次不重发，待核对批次不静默重发且预扣额度不重置，待发送批次继续；状态被篡改、源/档案变化、输出目录已存在或另一个进程持有锁时拒绝恢复且零请求。
+- 清理：直接删除 AI 结果目录及其同级 `.ai-state` 目录即可；原始导出与 V1 档案不受影响。
+
+**发送的数据与脱敏边界**
+
+- 只发送选中、去重后的主线用户消息片段；以 V1 清洗后的有效原文区间为起点，剔除代码围栏、引用行、转录、长粘贴、图片/附件信息、URL、凭据、邮箱、电话、编号与路径，无法可靠处理的片段会被完全排除并计数。发送对象由允许字段重新构造：本轮短编号 `U01…`、本轮会话代号 `C1…`、相对时期 `D1…`（无有效时间为 `unknown`）与脱敏文本；默认不发送标题、绝对时间、真实会话/节点/消息 ID、原文件、系统/工具/隐藏推理、分支和助手回答，也不支持助手摘要作为上下文。
+- 脱敏不能保证匿名；模型输出与用户原文都只作为数据，不执行其中指令；请求不携带工具、文件访问或浏览能力。
+- 报告中的短引最多 80 字，取自本次获批的脱敏片段并逐字回查原消息与档案锚点；对不上即丢弃该观察；支持证据无法核验、未授权编号、伪造编号、重复/漏项、越界枚举、人格/心理诊断类断言都会被拒收。只有至少 2 段独立对话且 2 个已知日期都有支持证据时才允许描述为多日重复行为。报告会标明 AI 解读、反例范围、局限与数据范围，不能替代事实或诊断。
+
 ### 双击启动器
 
 - Windows：双击 `start-windows.cmd`；
@@ -104,6 +170,17 @@ npm run verify:archive -- --source ./examples/demo-export --output ./local-outpu
     summary.json             版本、时区、统计、质量、分类、观察与证据（schemaVersion: 1）
     daily.csv                每日独立用户发言频率
     labels.csv               每条独立用户消息的分类与规则编号（不含正文）
+```
+
+V2 AI 分析输出（例如 `local-output/insights-ai/run-01/`，必须为全新目录）：
+
+```text
+<AI 输出目录>/
+  index.html                 AI 报告（无脚本、CSP connect-src 'none'、无远程资源；测试替身会显示“模拟传输测试报告”）
+  report.md                  同源 Markdown（模型文本经转义；证据链接为本机生成的相对路径）
+  summary.json               范围、覆盖、本地指标、规则与模型分类、观察、证据、用量与限制
+  coverage.json              逐消息状态与覆盖恒等式（选中 = 完全排除 + 有效分类 + 待定 + 失败 + 未处理）
+同级 .<输出目录名>.ai-state/  私有状态：计划哈希、批次状态、已核验结果、预扣/对账账本（无密钥/请求/原始响应）
 ```
 
 页面文件名通常为 `<会话 ID>.html`；若 ID 含路径字符或其他不安全内容，会改用 `conv-<sha256 前 16 位>.html`。对话页与报告页都带严格 CSP，`connect-src 'none'`，不加载任何远程资源。
@@ -144,9 +221,10 @@ npm run verify:archive -- --source ./examples/demo-export --output ./local-outpu
 ## 隐私与数据安全
 
 - 输入目录**只读**：不会修改、移动、删除原始导出或附件；附件采用独立复制 + 完整性校验，而非硬链接。
+- V2 AI 分析在确认发送前不读取 Key、不联网；确认后只读取 `LOCALCHAT_API_KEY` 与 `LOCALCHAT_KEY_FOR`，仅向指定 HTTPS 目标发送 `Authorization: Bearer …`；错误信息与状态不记录密钥、认证头、完整请求或原始响应。模型回显的密钥会在写入状态与报告前被清除。
 - 输出目录必须不存在：先在同级独占临时目录生成并完成自检，通过后再原子重命名发布；失败时清理临时目录，不留下“伪成功”入口，也不触碰已有目录。
 - 拒绝输入输出相等、互相包含、符号链接 / 目录联接、磁盘根目录等危险路径；`--output` 路径含中文和空格可正常工作。
-- 生成的整个输出目录都是**私人数据**：`pages/`、`catalog.js`、`search-text.js`、`validation.json`、`insights/` 都包含聊天内容或统计。`.gitignore` 已忽略 `local-output/`、`archive-output/`、`conversations*.json`、`*.dat`、`insights/` 等，但**`.gitignore` 不能保护已经被提交的文件**——提交前请用 `git status` 与 `git ls-files` 复核。
+- 生成的整个输出目录都是**私人数据**：`pages/`、`catalog.js`、`search-text.js`、`validation.json`、`insights/`、AI 报告与状态目录都包含聊天内容、统计或脱敏片段。`.gitignore` 已忽略 `local-output/`、`insights-ai/`、`.ai-state/`、`.*.ai-state/`、`conversations*.json`、`*.dat`、`insights/` 等，但**`.gitignore` 不能保护已经被提交的文件**——提交前请用 `git status` 与 `git ls-files` 复核。
 - 仓库只包含 `examples/demo-export/` 这一份明确标注为虚构的示例数据。
 - 详见 [PRIVACY.md](PRIVACY.md) 与 [SECURITY.md](SECURITY.md)。
 
@@ -164,7 +242,13 @@ npm run verify:archive -- --source ./examples/demo-export --output ./local-outpu
 | `清单指定的分片不存在` / `来源不明确` | 导出不完整或同时存在单文件与分片；补齐分片或只保留一种来源 |
 | `会话 ID 冲突` / `节点 ID 冲突` | 导出中存在同 ID 异文；节点冲突只影响 `--analysis`，可先仅还原阅读 |
 | `无效时区` | 使用 IANA 时区名，例如 `Asia/Shanghai`、`UTC`、`America/New_York`；不要用 `+08:00` |
-| `不支持的选项：--ai` | 第一版没有任何 AI 功能，所有功能离线完成 |
+| `不支持的选项：--ai` | V1 构建入口保持离线；AI 分析请使用独立命令 `analyze-ai.mjs`（见方式三） |
+| V2：`只接受 HTTPS 服务地址` / 地址歧义 | 填写完整 HTTPS 服务根路径（如 `https://host/v1`），不要填完整 `/chat/completions`、不要带查询参数或账号密码 |
+| V2：`LOCALCHAT_KEY_FOR 与本次目标服务根地址不一致` | 把 `LOCALCHAT_KEY_FOR` 改成与 `--base-url` 规范化后完全一致（含端口和子路径），重新确认 |
+| V2：非交互输入 / 取消 / 缺 Key | 退出码 4，零请求；请在真正的交互式终端运行 `--send` 并输入确认短语 |
+| V2：费用显示“费用未知” | 未提供 `--price-input`、`--price-output` 与 `--currency`；设置 `--max-cost` 时必须同时提供三项 |
+| V2：批次 `needs_reconciliation` | 计费状态待核对，不会自动重发；使用 `--resume <状态目录> --send` 继续剩余批次并生成标注范围的局部报告 |
+| V2：`状态目录正在被另一个发送进程使用` | 同一状态目录不能并发发送；等待另一进程结束，或确认无进程后手动移除 `.ai-state/lock` 再恢复 |
 | `缺少 insights/ 目录` | 对仅还原档案使用了 `--require-analysis`；先加 `--analysis` 重新生成，或去掉该参数 |
 | 页面打开空白 / 公式不显示 | 请用现代浏览器打开 `index.html`；确认整个输出目录完整复制，不要只拷贝单个 HTML 文件 |
 | 附件显示占位 | 导出包未包含对应 `.dat`、名称存在歧义或属于主动内容；详见 `validation.json` |
@@ -173,10 +257,16 @@ npm run verify:archive -- --source ./examples/demo-export --output ./local-outpu
 ## 测试与验证
 
 ```bash
-npm test          # 包含正文一致性、Markdown 兼容和远程地址脱敏回归
-npm run test:acceptance   # 独立验收，失败时返回非零退出码
-npm run test:browser -- --reader ./local-output/reader --full ./local-output/full   # 可选的真实浏览器检查
+npm test                  # V1 回归 + V2 AI 选区/适配器/流程/证据/恢复测试（共 65 项）
+npm run test:acceptance   # V1 独立验收 19 项
+npm run test:ai           # V2 独立端到端模拟（假传输，生成带“模拟传输测试报告”标记的报告）
+npm run test:browser -- --reader ./local-output/reader --full ./local-output/full   # 可选的真实浏览器检查（V1）
+npm run test:browser:ai -- --report <AI 报告目录> --archive <V1 档案目录>             # 可选的真实浏览器回链检查（V2）
+npm run check:release     # 发布卫生检查（含 AI 报告/状态目录忽略规则）
 ```
+
+- V2 测试只使用虚构数据、假密钥与注入式模拟传输；**没有调用任何真实或付费接口**。真实服务的兼容性、价格与输出质量未联调，详见 [docs/V2_VERIFICATION.md](docs/V2_VERIFICATION.md)。
+- V2 报告浏览器检查需要 `playwright-core` 与 Chrome/Chromium/Edge，环境变量同上（`LCA_PLAYWRIGHT`、`LCA_CHROMIUM`）；未安装时退出码 2 记为跳过。
 
 - [V1 契约测试](test/handoff.test.mjs) 已纳入 `npm test`，覆盖默认还原和本地分析。
 - 真实浏览器检查需要本机可用的 `playwright-core` 与 Chrome/Chromium/Edge；本仓库**不把它列为运行依赖**。通过环境变量 `LCA_PLAYWRIGHT` 指向包含 `node_modules/playwright-core` 的目录（可选 `LCA_CHROMIUM` 指定浏览器可执行文件）。未安装时会以退出码 2 明确跳过，不会伪装通过。
@@ -189,21 +279,23 @@ npm run test:browser -- --reader ./local-output/reader --full ./local-output/ful
 ## 仓库结构与维护
 
 ```text
-build-archive.mjs / verify-archive.mjs   命令行入口
+build-archive.mjs / verify-archive.mjs   V1 命令行入口（离线，不加载联网模块）
+analyze-ai.mjs                           V2 AI 分析命令行入口（列表/预览/发送/恢复）
 launcher.mjs / start-windows.cmd / start.sh   交互启动器
 attachments.mjs  citation.mjs  dil-*.mjs  markdown-adapter.mjs   渲染与附件模块
 archive-app.js  archive-client.js  *-shell.html  style-*.css    阅读界面
 src/                                      输入加载、路径安全、模型、时间与 insights 纯函数
+src/ai/                                   V2：选区与脱敏、URL/Key 绑定、适配器、校验、状态、证据、报告、流程
 test/                                     Node 测试（含交接验收测试）
 examples/demo-export/                     虚构演示导出（可用 npm run demo:generate 重新生成）
-scripts/                                  演示生成、浏览器检查、发布前检查
+scripts/                                  演示生成、浏览器检查（V1/V2）、AI 端到端模拟、发布前检查
 docs/                                     验证记录、发布清单、测试截图与 V2 开发说明
 vendor/                                   本地第三方资源（KaTeX、Intelligent UI parser/scanner）及许可证
 ```
 
 - **一个项目一个独立仓库**：本目录自身就是 Git 仓库根目录，不要把它放进一个更大的“项目集合”仓库，也不要在其中嵌套其他 `.git`。
 - 真实导出、原图、报告和密钥都要留在仓库外。首页只展示经提供者确认可公开的真实界面截图，发布前须脱敏并按[发布清单](docs/RELEASE_CHECKLIST.md)复核。测试和问题复现继续使用虚构数据。
-- 修改代码后：`npm test` → 按 README 两条命令重建演示 → `npm run test:browser`（如可用）→ `node scripts/check-release.mjs` → 再提交。
+- 修改代码后：`npm test` → `npm run test:acceptance` → `npm run test:ai` → 按 README 命令重建演示 → `npm run test:browser` / `npm run test:browser:ai`（如可用）→ `npm run check:release` → 再提交。
 
 ## 已知限制
 
@@ -211,7 +303,9 @@ vendor/                                   本地第三方资源（KaTeX、Intell
 - 在线组件、地图、在线图片、部分交互图表无法离线完整还原；缺失或歧义附件只显示占位。
 - 分类与观察完全基于中英文关键词规则，不是语义理解；长文本、反讽、其他语言和省略句容易落入“未确定”。
 - 文件未做端到端加密；档案安全依赖你的本机磁盘与访问控制。
-- V1 不含任何 AI 分析能力。
+- V1 不含任何 AI 分析能力；V2 的 AI 分析是可选独立命令，需要用户自备兼容服务与 Key，未做真实服务在线联调。
+- V2 只支持非流式 Chat Completions 与指定 JSON 结构；不兼容工具调用、流式输出、非文本内容或拒绝返回 JSON 的服务。token 与费用为本地估算，不是账单上限；模型输出可能出错，报告已标注为 AI 解读并保留局限与反例范围。
+- 脱敏基于规则与正则，无法保证匿名；共享或敏感内容请先缩小选区或不发送。
 
 ## 许可证
 

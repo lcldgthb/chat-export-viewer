@@ -2,20 +2,23 @@
 
 Turn an extracted ChatGPT export into a **searchable offline archive**. Open `index.html` to jump from a keyword to the original conversation and read code, formulas, images and branches. Missing resources are marked in place.
 
-By default, you get the reader only. Add `--analysis` for a local report on your questions and learning habits, with links back to the messages behind each observation. **Both modes work without an API key.**
+By default, you get the reader only. Add `--analysis` for a local report on your questions and learning habits, with links back to the messages behind each observation. **Both modes work without an API key and fully offline.**
+
+V2 adds an **optional AI deep analysis** command (`analyze-ai.mjs`): you configure your own OpenAI-compatible HTTPS endpoint, model name and service-specific API key; you preview the selection, redacted text, batches and cost estimate locally; data is sent only after you type the exact confirmation phrase in an interactive terminal; the resulting AI report is readable offline and links every observation back to the original messages.
 
 > **Unofficial project.** Not affiliated with, sponsored by, or endorsed by OpenAI. "ChatGPT" is used only to describe the export format this tool reads.
 
-[中文 README](README.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Changelog](CHANGELOG.md) · [Verification record](docs/VERIFICATION.md)
+[中文 README](README.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Changelog](CHANGELOG.md) · [V1 verification](docs/VERIFICATION.md) · [V2 verification](docs/V2_VERIFICATION.md)
 
 **First run on Windows** — Extract the export and install Node.js as described below. Double-click `start-windows.cmd`, select the extracted folder and a new output directory, then press Enter at the analysis prompt.
 
-## Two ways to use V1
+## Three ways to use it (V1 offline + optional V2 AI)
 
 | Mode | How to enable | API key? | Output |
 |---|---|---|---|
 | **Default: restore chats only** | Just build, or press Enter in the launcher | Not needed; no network | `index.html`, `pages/`, `assets/`, `vendor/`, `catalog.js`, `search-text.js`, `validation.json`, `第三方许可.txt` |
 | **Optional: five local insights** | Add `--analysis` to the build, or answer `y` to question 3 in the launcher | Not needed; no network | Adds `insights/index.html`, `report.md`, `summary.json`, `daily.csv`, `labels.csv` |
+| **Optional: AI deep analysis (V2)** | Separate command `analyze-ai.mjs`: `--list` / `--preview` locally, then `--send` with an interactive confirmation phrase | Your own service-specific key (`LOCALCHAT_API_KEY` + `LOCALCHAT_KEY_FOR`); only sent to your HTTPS endpoint | New output dir with `index.html`, `report.md`, `summary.json`, `coverage.json`, plus sibling private `.ai-state` dir |
 
 - **Reader**: conversation list, full-text search with jump + highlight, table of contents, main line and folded branches, Markdown, syntax highlighting, KaTeX math, tables, images, attachments, citation chips, SVG diagrams and supported local interactive widgets. Missing resources are shown as placeholders.
 - **Five local analyses** (all deterministic local rules; **no model, no API key, no network**):
@@ -24,16 +27,19 @@ By default, you get the reader only. Add `--analysis` for a local report on your
   3. Thinking-style signals: asking for principles, asking for verification/counterexamples, comparing options.
   4. Learning-habit signals: requesting practice, requesting review, describing an attempt and asking for feedback.
   5. Personal report: offline HTML + Obsidian-friendly Markdown + JSON + CSV, with numbers, short verbatim quotes, clickable back-links, limits and verifiable suggestions.
-- **[V2 roadmap (Chinese)](docs/V2_HANDOFF.md)** — A separate AI command is planned for user-configured OpenAI-compatible endpoints, models and API keys. Users will preview selected content locally and confirm each transfer. This command is not available yet. `--analysis` stays offline.
+- **V2 AI deep analysis (optional, off by default)**: independent `analyze-ai.mjs` with custom OpenAI-compatible HTTPS root URL, model and dedicated key; local selection, redaction, batch/budget/cost preview; sends only after an explicit confirmation phrase in an interactive terminal; round 1 classifies and extracts per batch, round 2 synthesises only from verified candidates and local metrics (confirmed separately); resumable without resending succeeded or reconciliation-pending batches; script-free, remote-free offline HTML/Markdown/JSON report with locally verified quotes and back-links. The two V1 modes stay fully offline; `build-archive.mjs --ai` is still rejected.
 
 ## Requirements
 
 - **Node.js 20+** (required by `marked` 18 and `highlight.js` 11).
 - Tested: Windows 11 (10.0.26200), Node.js 22.23.4, npm 10.9.9; browser checks with Chrome 159 headless via Playwright-core 1.66.1.
 - Independent acceptance also passed on Windows with Node.js 24.15.0; see the [fix verification record](docs/ACCEPTANCE-FIXES-2026-12-21.md). Linux/macOS start scripts have not been tested on real Linux/macOS hosts. Support for other environments depends on actual verification.
-- Installing dependencies needs network once (`npm ci`); building and reading archives work fully offline.
+- Installing dependencies needs network once (`npm ci`); building and reading archives work fully offline. V2 list/preview/redaction/budget estimation and report reading are also offline; only the AI send step contacts your HTTPS endpoint.
+- Real HTTPS services have **not been tested online**; automated tests use fictional data, fake keys and an injected transport (reports are marked as simulated-test reports).
 
 Content verification reconstructs expected pages from the original export with the current renderer, without writing files. It compares complete pages while allowing LF/CRLF differences, preserving checks on code, operators, task state, links and added text. Use compatible tool versions, dependencies, templates and the original export. This checks this tool's output and cannot recover content missing from the export. Run `npm run test:acceptance` for the independent acceptance cases.
+
+V2 adds `npm test` AI suites, `npm run test:ai` (independent end-to-end simulation with fake transport and a clearly marked simulated report) and optional `npm run test:browser:ai -- --report <dir> --archive <dir>`. No real or paid API is called in tests.
 
 ## Quick start
 
@@ -67,6 +73,33 @@ Open `local-output/reader/index.html` or `local-output/full/index.html` in a bro
 2. Without a usable manifest, top-level `conversations.json` or all `conversations-*.json` shards are read. Having both is rejected as ambiguous.
 3. UTF-8 BOM, `id` and `conversation_id` are supported. Identical duplicate conversations are processed once; conflicting duplicate conversation IDs and corrupt JSON fail with a clear error that never echoes chat text.
 4. Attachments (optional): top-level regular `*.dat` files matched through `conversation_asset_file_names.json`, `library_files.json`, IDs and file signatures. Missing metadata files are allowed (plain-text export). `sandbox:` references become local links only on a unique trusted match; otherwise an in-place placeholder is shown. Symlinks and path traversal are rejected.
+
+## V2: AI deep analysis (bring your own key)
+
+```bash
+# 1) Local selection and preview (no key read, no network, no body-containing files written)
+node analyze-ai.mjs --source ./examples/demo-export --archive ./local-output/reader --list
+node analyze-ai.mjs --source ./examples/demo-export --archive ./local-output/reader --preview --conversation demo-algo --from 2026-11-02 --to 2026-11-02 --base-url https://gateway.example/v1 --model demo-model
+
+# 2) Configure a service-specific key (read only after send confirmation; never put it in the repo or CLI)
+export LOCALCHAT_API_KEY='YOUR_KEY'
+export LOCALCHAT_KEY_FOR='https://gateway.example/v1'   # must equal the normalized service root, including path
+
+# 3) Send from an interactive terminal and type the exact confirmation phrase shown
+node analyze-ai.mjs --source ./examples/demo-export --archive ./local-output/reader --send --output ./local-output/insights-ai/run-01 --conversation demo-algo --from 2026-11-02 --to 2026-11-02 --base-url https://gateway.example/v1 --model demo-model
+
+# Resume after timeout/interrupt (re-validates state and asks for a fresh confirmation)
+node analyze-ai.mjs --resume ./local-output/insights-ai/.run-01.ai-state --send
+```
+
+- **Selection**: `--conversation` (C1 or real id), `--from`/`--to` (YYYY-MM-DD, archive timezone, inclusive, excludes unknown time), `--domain`, `--purpose`, `--exclude` (`U01`, `U01.2`, `C1#m0`). Conditions intersect; comma lists union; empty by default, only explicit `--all` selects everything; invalid filters fail and are never widened.
+- **Preview**: non-interactive output is a safe summary only (counts, exclusions, batches, token/cost estimates, phrase); interactive commands: `v U01` / `v B01` view final redacted text or exact request body, `x U01` exclude and recompute, `r`, `q`. No key needed.
+- **URL/key rules**: HTTPS only; the endpoint is the normalized root + `/chat/completions` exactly once (no auto `/v1`, port/sub-path kept, full endpoint path rejected); no credentials/query/fragment/backslash/control/ambiguous paths; TLS verification kept; redirects refused; `LOCALCHAT_KEY_FOR` must match the normalized root; no fallback to other key variables or `.env`.
+- **Requests**: non-streaming Chat Completions with only `model`, `messages`, `stream:false` and exactly one output-limit field (`max_completion_tokens` default, `--limit-field max_tokens` optional). No tools, files or browsing. Data is passed as JSON marked as untrusted data, separate from system instructions.
+- **Limits and cost**: `--max-requests 4`, `--max-input-bytes 12000`, `--max-output-tokens 2048`, `--max-total-tokens 24000`; pre-reserve before each request, reconcile with trusted `usage`, keep reservation when usage is absent; 401/403 stop immediately; 429 retried at most once within budget; timeout/network/5xx marked `needs_reconciliation` and never silently resent. Costs show a currency estimate only with verified per-million input/output prices and currency; otherwise “费用未知” (never 0); `--max-cost` without prices refuses to send.
+- **State and partial reports**: output must be new and not overlap source/archive; state is a sibling `.<name>.ai-state` dir with hashes, batch states, validated results and a budget ledger (no key, headers, full requests or raw responses). Cancel the synthesis round to get a clearly marked partial report; tampered state, changed source/archive, existing output or a held lock are rejected with zero requests.
+- **Report**: `index.html` (no scripts, CSP `connect-src 'none'`, no remote resources), `report.md`, `summary.json`, `coverage.json`; coverage obeys `selected = excluded + classified + pending + failed + unprocessed`; every quote is ≤80 chars, verbatim from approved redacted text and links to the archive anchor; unsupported multi-day claims and diagnosis-like claims are rejected.
+- Exit codes: 0 success; 2 usage/config; 3 validation/state; 4 cancelled/not confirmed/missing or wrong key (zero requests); 5 partial or needs reconciliation.
 
 ## Output layout
 
@@ -103,6 +136,7 @@ Markdown, code, tables and KaTeX math render offline; raw HTML is escaped. Suppo
 ## Privacy and safety
 
 - The source directory is read-only; attachments are copied independently with SHA-256 verification (never hard-linked).
+- V2 reads no key and makes no network call before send confirmation; after confirmation only `LOCALCHAT_API_KEY`/`LOCALCHAT_KEY_FOR` are read and `Authorization: Bearer …` is sent only to the chosen HTTPS endpoint. Errors and state never include keys, headers, full requests or raw responses; echoed keys are redacted before persistence/reporting.
 - Output must be new; the archive is built and self-verified in an exclusive sibling staging directory, then atomically renamed. Failures clean up the staging directory and never touch existing data.
 - Output/input equality, containment, symlinks/junctions and drive roots are rejected. Paths with Chinese characters and spaces work.
 - Everything under the output directory is private. `.gitignore` excludes local outputs, real exports, `*.dat`, `insights/`, etc., but **`.gitignore` cannot protect files that were already committed** — check `git status` / `git ls-files` before pushing. Only `examples/demo-export/` (explicitly fictional) is tracked.
@@ -121,7 +155,12 @@ Output size ≈ exported attachments + a few KB–tens of KB HTML per conversati
 | Missing shard / ambiguous sources | Complete the export or keep only one conversation source |
 | Conversation/node ID conflict | Fix the duplicate export; node conflicts only block `--analysis`, reader-only still works |
 | Invalid timezone | Use an IANA name such as `Asia/Shanghai` or `UTC`, not `+08:00` |
-| `--ai` rejected | V1 has no AI features; everything is offline |
+| `--ai` rejected | V1 build stays offline; use the separate `analyze-ai.mjs` command for V2 AI analysis |
+| V2: HTTPS-only / ambiguous URL | Provide the full HTTPS service root (e.g. `https://host/v1`), not the full `/chat/completions`, query or credentials |
+| V2: `LOCALCHAT_KEY_FOR` mismatch | Make it exactly equal to the normalized `--base-url` (including port and sub-path) and confirm again |
+| V2: non-interactive / cancelled / missing key | Exit code 4 with zero requests; run `--send` in a real interactive terminal |
+| V2: cost shows “费用未知” | Provide `--price-input`, `--price-output` and `--currency`; `--max-cost` requires all three |
+| V2: batch `needs_reconciliation` | Billing is unknown and it is not resent automatically; resume with `--resume <state> --send` to continue remaining batches and publish a scoped partial report |
 | `缺少 insights/ 目录` | `--require-analysis` was used on a reader-only archive; rebuild with `--analysis` or drop the flag |
 | Blank page / missing math | Use a modern browser and keep the whole output directory together |
 | `npm ci` fails | Network to the npm registry is needed once; building and reading remain offline |
@@ -144,7 +183,9 @@ npm run test:browser -- --reader ./local-output/reader --full ./local-output/ful
 - Online components, maps, online images and some interactive charts cannot be fully restored offline.
 - Classification and observations are keyword rules, not semantic understanding; long text, sarcasm, other languages and elliptical phrases often become `unknown`.
 - No end-to-end encryption; archive security depends on your local disk and access controls.
-- V1 has no AI analysis.
+- V1 has no AI analysis; V2 AI analysis is a separate optional command that needs your own compatible service and key, and has not been tested against a real service.
+- V2 supports only non-streaming Chat Completions with the specified JSON schema; token and cost figures are local estimates, not bill caps; model output can be wrong and is labelled as AI interpretation with limits and counter-evidence scope.
+- Redaction is rule-based and cannot guarantee anonymity.
 
 ## License
 
