@@ -10,7 +10,7 @@ function fail(message) { throw new AiError(message, 'USAGE'); }
 function hasUnsafePathSyntax(raw) {
   const afterScheme = raw.replace(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//, '');
   const slash = afterScheme.indexOf('/');
-  const rawPath = slash === -1 ? '' : afterScheme.slice(slash);
+  const rawPath = slash === -1 ? '' : afterScheme.slice(slash).replace(/\/+$/, '');
   if (!rawPath) return false;
   if (rawPath.includes('\\') || rawPath.includes('//')) return true;
   if (/(^|\/)\.{1,2}(\/|$)/.test(rawPath)) return true;
@@ -40,7 +40,8 @@ export function normalizeBaseUrl(raw) {
   const pathname = u.pathname || '/';
   let decoded;
   try { decoded = decodeURIComponent(pathname); } catch { fail('服务地址路径编码无效'); }
-  if (/[\u0000-\u001f\u007f\\]/.test(decoded) || decoded.includes('//') || /(^|\/)\.{1,2}(\/|$)/.test(decoded)) {
+  const decodedTrim = decoded.replace(/\/+$/, '');
+  if (/[\u0000-\u001f\u007f\\]/.test(decoded) || decodedTrim.includes('//') || /(^|\/)\.{1,2}(\/|$)/.test(decodedTrim)) {
     fail('服务地址包含歧义路径，已拒绝');
   }
   const stripped = pathname.replace(/\/+$/, '');
