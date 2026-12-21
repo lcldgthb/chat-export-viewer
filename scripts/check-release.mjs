@@ -106,7 +106,7 @@ for (const f of files) {
 let authors = [];
 try { authors = [...new Set(git(['log', '--format=%an <%ae>']).trim().split('\n').filter(Boolean))]; } catch { /* no commits yet */ }
 if (authors.some(a => !/@users\.noreply\.github\.com|noreply@|\.invalid/i.test(a))) {
-  warnings.push(`Git 提交作者信息：${authors.join('；')}（公开发布前请确认是否使用 GitHub noreply 邮箱）`);
+  warnings.push(`Git 提交作者信息：${authors.join('；')}（信息提醒，不影响检查通过；接受邮箱公开时可保留，需隐藏时再处理提交历史）`);
 }
 const demoFiles = files.filter(f => f.startsWith('examples/demo-export/'));
 const expectedDemo = ['conversation_asset_file_names.json', 'conversations-000.json', 'conversations-001.json', 'export_manifest.json',
