@@ -14,13 +14,13 @@
 ## 已完成并验证
 
 - [x] 原项目目录只读、未被改写：父仓库 `main @ d1572db`，`codex/chat-export-tools` 无变更。
-- [x] 新仓库独立初始化：无父仓库、无嵌套 `.git`、无远程、无来源仓库历史。
+- [x] 新仓库独立初始化：无父仓库、无嵌套 `.git`、无来源仓库历史；当前未配置远程。`check-release.mjs` 已允许正常远程（如 CI 检出的 `origin`），仅作报告并提示疑似凭据。
 - [x] 白名单源码逐项审查：无私人路径、真实对话 ID、真实导出、旧报告或密钥。
 - [x] 仅提交虚构示例 `examples/demo-export/`；真实输出目录 `local-output/` 在 `.gitignore` 中且未被跟踪。
-- [x] `npm test`：39 项全部通过（含交接第 9 节验收测试原文）。
+- [x] `npm test`：44 项全部通过（含交接第 9 节验收测试原文与 5 项发布前审查回归）。
 - [x] 从 `git archive HEAD` 导出的干净目录按 README 安装、测试、两种模式构建与校验全部通过。
 - [x] 真实浏览器检查（Chrome 159 无头，离线上下文）：38 项通过，0 外部请求、0 控制台错误、0 未捕获异常。
-- [x] `node scripts/check-release.mjs`：`passed: true`（无密钥/私人标识/来源路径/禁止路径/嵌套仓库/远程）。
+- [x] `node scripts/check-release.mjs`：`passed: true`（无密钥/私人标识/来源路径/禁止路径/嵌套仓库；允许并报告正常远程，已用临时仓库验证带 `origin` 仍通过）。
 - [x] 截图仅来自虚构演示，PNG 无文本/EXIF 元数据。
 - [x] 第三方许可证与字体声明随仓库与输出分发（含补充的 KaTeX 字体 OFL 1.1）。
 - [x] 本地 CI 工作流 `.github/workflows/ci.yml`：只读权限、仅虚构数据、不需要仓库密钥。

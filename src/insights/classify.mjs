@@ -63,12 +63,24 @@ const REQUEST_CUE = /[?？]|请(?!求)|帮我|帮忙|为什么|为何|怎么|如
  * user's own request text is classified. Returns { text, reason }.
  */
 export function cleanUserText(rawText, flags = {}) {
-  const raw = String(rawText ?? '').replace(/\r\n?/g, '\n');
-  if (!raw.trim()) return { text: '', reason: flags.hasImage ? 'image_only' : 'empty' };
-  const lines = raw.split('\n');
+  const raw = String(rawText ?? '');
+  if (!raw.trim()) return { text: '', reason: flags.hasImage ? 'image_only' : 'empty', segments: [] };
+  // Split into lines while keeping offsets in the ORIGINAL raw string, so evidence stays verbatim.
+  const lineInfos = [];
+  let pos = 0;
+  while (pos <= raw.length) {
+    const nl = raw.indexOf('\n', pos);
+    const lineEnd = nl === -1 ? raw.length : nl;
+    let textEnd = lineEnd;
+    if (textEnd > pos && raw[textEnd - 1] === '\r') textEnd--;
+    lineInfos.push({ text: raw.slice(pos, textEnd), start: pos, end: textEnd });
+    if (nl === -1) break;
+    pos = nl + 1;
+  }
   const kept = [];
   let fence = null;
-  for (const line of lines) {
+  for (const li of lineInfos) {
+    const line = li.text;
     if (fence) {
       const close = new RegExp('^[ \\t]*' + (fence.ch === '`' ? '`' : '~') + '{' + fence.len + ',}[ \\t]*$');
       if (close.test(line)) fence = null;
@@ -82,18 +94,36 @@ export function cleanUserText(rawText, flags = {}) {
     if (/^[ \t]*>/.test(line)) continue;
     if (TRANSCRIPT_LINE.test(line)) continue;
     if (QUOTED_ONLY_LINE.test(line)) continue;
-    kept.push(line);
+    kept.push(li);
   }
-  let text = kept.join('\n').replace(/\n{3,}/g, '\n\n').trim();
-  if (!text) return { text: '', reason: 'quoted_or_code_only' };
-  if (REFERENTIAL.test(text)) return { text: '', reason: 'referential' };
+  const text = kept.map(l => l.text).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  if (!text) return { text: '', reason: 'quoted_or_code_only', segments: [] };
+  if (REFERENTIAL.test(text)) return { text: '', reason: 'referential', segments: [] };
   if (text.length > 800) {
-    const sentences = text.split(/(?<=[。！？!?；;\n])/).map(s => s.trim()).filter(Boolean);
-    const own = sentences.filter(s => s.length <= 240 && REQUEST_CUE.test(s));
-    text = own.join(' ').trim().slice(0, 1200);
-    if (!text) return { text: '', reason: 'pasted_material' };
+    // Keep only the user's own short request sentences; remember each kept sentence's raw range.
+    const parts = [];
+    const segments = [];
+    let total = 0;
+    for (const li of kept) {
+      const sentenceRe = /[^。！？!?；;]+[。！？!?；;]?/g;
+      let m;
+      while ((m = sentenceRe.exec(li.text))) {
+        const sentence = m[0];
+        const trimmed = sentence.trim();
+        if (!trimmed) continue;
+        if (trimmed.length > 240 || !REQUEST_CUE.test(trimmed)) continue;
+        if (total + trimmed.length > 1200) break;
+        const lead = sentence.indexOf(trimmed);
+        const start = li.start + m.index + lead;
+        segments.push({ start, end: start + trimmed.length });
+        parts.push(trimmed);
+        total += trimmed.length + 1;
+      }
+    }
+    if (!parts.length) return { text: '', reason: 'pasted_material', segments: [] };
+    return { text: parts.join(' ').trim(), reason: null, segments };
   }
-  return { text, reason: null };
+  return { text, reason: null, segments: kept.map(l => ({ start: l.start, end: l.end })) };
 }
 
 function pickAxis(text, rules, axis, unknownId) {

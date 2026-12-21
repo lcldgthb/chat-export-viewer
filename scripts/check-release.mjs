@@ -1,14 +1,18 @@
 #!/usr/bin/env node
 // Release hygiene check: scans only tracked files (git ls-files) for private data,
-// secrets, forbidden paths, nested repositories and remotes. Read-only.
-// Usage: node scripts/check-release.mjs
+// secrets, forbidden paths and nested repositories. Read-only.
+// A normal remote (e.g. origin on GitHub, present in CI checkouts) is allowed and only reported.
+// Usage: node scripts/check-release.mjs [--root <repo dir>]
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const repoRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const rootArgIndex = process.argv.indexOf('--root');
+const repoRoot = rootArgIndex >= 0 && process.argv[rootArgIndex + 1]
+  ? path.resolve(process.argv[rootArgIndex + 1])
+  : path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const git = args => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8' });
 const errors = [];
 const warnings = [];
@@ -32,7 +36,7 @@ for (const f of files) {
   if (/\.(zip|7z|rar)$/i.test(f)) fail(`不应提交压缩包：${f}`);
 }
 
-// 2. No nested repositories, no remotes.
+// 2. No nested repositories; remotes are allowed (CI checkouts always have origin).
 function walkDirs(dir, depth = 0) {
   if (depth > 4) return;
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -43,8 +47,12 @@ function walkDirs(dir, depth = 0) {
   }
 }
 walkDirs(repoRoot);
-const remotes = git(['remote']).trim();
-if (remotes) fail(`本地仓库不应配置远程：${remotes.replace(/\n/g, ', ')}`);
+const remoteNames = git(['remote']).trim().split('\n').filter(Boolean);
+const remotes = remoteNames.map(name => `${name} ${git(['remote', 'get-url', name]).trim()}`);
+for (const entry of remotes) {
+  // Never print credentials embedded in a remote URL.
+  if (/\/\/[^/@\s]+@/.test(entry)) warnings.push(`远程地址包含疑似凭据，请检查 git remote 配置：${entry.replace(/\/\/[^/@\s]+@/, '//***@')}`);
+}
 
 // 3. Secret / private-identifier scan over tracked text files.
 const secretPatterns = [
@@ -96,7 +104,7 @@ const result = {
   scannedTextFiles: scanned,
   demoFiles,
   authors,
-  remotes: remotes ? remotes.split('\n') : [],
+  remotes,
   errors,
   warnings,
 };

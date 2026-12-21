@@ -17,6 +17,16 @@ import { writeInsights } from './insights/index.mjs';
 
 const PACKAGE_VERSION = '1.0.0';
 
+function copyDirRecursive(src, dest) {
+  fs.mkdirSync(dest, { recursive: true });
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    const from = path.join(src, entry.name);
+    const to = path.join(dest, entry.name);
+    if (entry.isDirectory()) copyDirRecursive(from, to);
+    else if (entry.isFile()) fs.copyFileSync(from, to);
+  }
+}
+
 function bump(obj, key, n = 1) { obj[key] = (obj[key] || 0) + n; }
 
 function formatBytes(bytes) {
@@ -569,7 +579,8 @@ export function buildArchive({ conversations, inputInfo, sourceDir, outputDir, r
   fs.writeFileSync(path.join(outputDir, 'vendor', 'marked.umd.js'), markedUMD);
   const katexSrc = path.join(here, 'vendor', 'katex');
   if (!fs.existsSync(path.join(katexSrc, 'katex.min.js'))) throw new Error('缺少本地 KaTeX：vendor/katex');
-  fs.cpSync(katexSrc, path.join(outputDir, 'vendor', 'katex'), { recursive: true });
+  // Manual recursive copy: fs.cpSync can abort on Windows when the project path contains non-ASCII characters.
+  copyDirRecursive(katexSrc, path.join(outputDir, 'vendor', 'katex'));
 
   // catalog.js & search-text.js
   const catalogData = {

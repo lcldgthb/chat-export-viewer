@@ -18,7 +18,7 @@
 | 命令 | 目录 | 退出码 | 结果 |
 |---|---|---|---|
 | `npm ci --ignore-scripts --no-audit --no-fund` | 仓库根目录 | 0 | 安装 3 个依赖（acorn 8.19.2、highlight.js 11.13.0、marked 18.4.2），锁文件指向官方 registry |
-| `npm test` | 仓库根目录 | 0 | **39 项测试全部通过**（`node --test test/*.test.mjs`）：交接验收 1、旧渲染/规则 14、变体 7、边界与篡改 5、阅读器安全 2、规则单测 6、启动器 2、演示 2 |
+| `npm test` | 仓库根目录（路径含中文字符） | 0 | **44 项测试全部通过**（`node --test test/*.test.mjs`）：交接验收 1、旧渲染/规则 14、变体 7、边界与篡改 5、阅读器安全 2、规则单测 6、启动器 2、演示 2、发布前审查回归 5 |
 | `node build-archive.mjs --source ./examples/demo-export --output ./local-output/reader` | 仓库根目录 | 0 | 3 段对话 / 27 条主线消息；输出约 0.9 MB；无 `insights/`，`index.html` 无报告链接 |
 | `node verify-archive.mjs --source ./examples/demo-export --output ./local-output/reader` | 仓库根目录 | 0 | `passed: true`，`errorCount: 0` |
 | `node verify-archive.mjs --source ./examples/demo-export --output ./local-output/reader --require-analysis` | 仓库根目录 | 1 | 按预期失败：仅还原档案没有 `insights/` |
@@ -28,7 +28,7 @@
 | `node launcher.mjs`（管道输入：源目录、输出目录、空行） | 仓库根目录 / 干净副本 `start.sh` | 0 | 默认仅还原：生成 `index.html`，不生成 `insights/` |
 | `node launcher.mjs`（第 3 问输入 `y`，先输入一个已存在目录） | 测试临时目录 | 0 | 已存在目录的哨兵文件保持不变；重新询问后生成 `insights/` |
 | `LCA_PLAYWRIGHT=… node scripts/browser-check.mjs --reader ./local-output/reader --full ./local-output/full` | 仓库根目录与干净副本 | 0 | **38 项浏览器检查全部通过**；`networkRequests: []`、`consoleErrors: []`、`pageErrors: []` |
-| `node scripts/check-release.mjs` | 仓库根目录 | 0 | `passed: true`；扫描已跟踪文件无密钥/私人标识/来源路径；无远程、无嵌套仓库；提交作者信息提示见“待用户决定” |
+| `node scripts/check-release.mjs` | 仓库根目录 | 0 | `passed: true`；扫描已跟踪文件无密钥/私人标识/来源路径；无嵌套仓库；允许并报告正常远程（配置 `origin` 后仍通过，见回归测试），提交作者信息提示见“待用户决定” |
 | `git archive HEAD \| tar -x -C <干净目录>` 后按 README 全流程执行 | 仓库外干净目录 | 0 | `npm ci` → `npm test`（39 通过）→ 两种方式构建与校验 → 浏览器检查全部通过，证明已跟踪文件自给自足 |
 
 ## 交接文档第 7 节验证矩阵对应情况
@@ -53,10 +53,23 @@
 ## 数据一致性与隐私检查
 
 - `verify-archive.mjs` 从源 JSON 独立复算 `summary.json` 并逐字节比对 `insights/index.html`、`report.md`、`daily.csv`、`labels.csv`；演示产物校验 `passed: true`。
+- 审查修复后已在本机含中文字符的仓库路径下重跑：`npm test` 44 项通过、仅还原与分析两种模式 `verify-archive.mjs` 均 `passed: true`、浏览器检查 38 项通过。
 - 演示报告数值：独立用户发言 15；领域 `code 5 / math 5 / study 2 / writing 1 / life 1 / unknown 1`；目的 `explain 4 / debug 2 / practice 2 / verify 2 / make 1 / plan 2 / unknown 2`；窗口 2026-11-02~2026-11-14 共 13 天、活跃 10 天、最长连续活跃 5 天；`ask_principle`/`ask_check`/`compare_options` 满足多对话多日期，`ask_practice` 为 2 段对话但同一日期（不称多日），`request_review`/`attempt_feedback` 各 1 次。
 - 截图仅来自虚构演示：`docs/screenshots/reader-desktop.png`（1440×900）、`insights-report.png`（1440×900）、`reader-mobile.png`（390×844）；PNG 块仅 `IHDR,IDAT,IEND`，无 `tEXt/zTXt/iTXt/eXIf/tIME` 元数据。
 - 输出目录 `第三方许可.txt` 包含 6 段许可：Intelligent UI（MIT）、Marked（MIT）、Acorn（MIT）、highlight.js（BSD-3-Clause）、KaTeX（MIT）、KaTeX 字体（SIL OFL 1.1）。
 - 原项目目录仅作为白名单源码只读来源：其父仓库仍为 `main @ d1572db`，该目录下 `git status` 无任何变更；没有在原目录安装、构建或运行任何脚本。
+
+## 发布前审查修复复核（同日）
+
+| 审查问题 | 修复 | 回归测试（`test/review-fixes.test.mjs`） |
+|---|---|---|
+| 配置 `origin` 后 CI 的 `check-release` 失败 | 远程改为允许并报告；保留密钥、私人标识、禁止路径与嵌套仓库检查；新增 `--root` 便于在临时仓库验证 | `check-release: allows origin remote (CI checkout) while still blocking secrets and private files`（有 `origin` 通过；跟踪密钥文件与强制跟踪的 `local-output/` 仍失败） |
+| 用户正文中的 `[[TODO]]` 被误判为模板残留导致整批失败 | 校验器不再全局禁用 `[[...]]`；改为结构化检查标题、页头、payload JSON、正文模板与首页占位是否已替换 | `template placeholders: user text like [[TODO]] builds and verifies, real unreplaced shell fields still fail`（`[[TODO]]`/`[[TITLE]]`/`[[PAYLOAD]]`/`[[STATS]]` 正常构建校验；真实未替换的标题、payload、首页占位仍被拦截） |
+| 缺少节点 ID 时映射键被用于跨会话去重/冲突判断 | 只有“非合成会话 ID + 显式 `node.id`”才视为可信全局 ID；备用键仅在各自会话内使用，并计入 `syntheticIds` | `missing node IDs: fallback mapping keys never merge or conflict across conversations`（同键 `n` 异文/同文、与显式 `n` 并存、合成会话均不合并、不误报冲突） |
+| 观察引文可能取自引用区/代码块等被剔除文本 | `cleanUserText` 返回保留原文偏移的有效片段 `segments`；取证只在有效片段内匹配并保证引文逐字来自原文 | `evidence quotes come only from valid cleaned segments, never from quotes, code fences or transcripts`（含 CRLF、引用行、代码围栏、对话转录） |
+| 校验器未逐消息核对正文，替换正文仍通过 | 校验器按源消息投影逐条核对可见正文：普通用户消息做精确内容字符比对，其余消息检查源内容字符按序完整出现；并检查标题/payload/模板占位 | `verify detects deleted, replaced or appended visible message bodies`（替换/删除用户正文、追加文字、替换/删除助手段落均失败；未篡改仍通过） |
+
+另修复一个只在项目路径含中文时暴露的兼容问题：Windows + Node 22.23.4 下 `fs.cpSync` 复制 KaTeX 字体时会直接中止进程（退出码 3221226505）；已改为逐文件递归复制，并在含中文目录名的仓库路径下重新完成全部测试、两种模式构建校验与 38 项浏览器检查。
 
 ## 未测项（不标记为通过）
 

@@ -1,5 +1,5 @@
 // Shared helpers for integration tests. Uses only fictional data and isolated temp directories.
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -114,4 +114,14 @@ export function stripGenerated(summary) {
   const copy = JSON.parse(JSON.stringify(summary));
   delete copy.generatedAt;
   return copy;
+}
+
+/** Manual recursive copy (fs.cpSync can abort on Windows with non-ASCII source paths). */
+export function copyDir(src, dest) {
+  mkdirSync(dest, { recursive: true });
+  for (const e of readdirSync(src, { withFileTypes: true })) {
+    const from = join(src, e.name), to = join(dest, e.name);
+    if (e.isDirectory()) copyDir(from, to);
+    else if (e.isFile()) copyFileSync(from, to);
+  }
 }

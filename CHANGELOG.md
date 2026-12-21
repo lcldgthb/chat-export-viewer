@@ -25,6 +25,15 @@
 - 文档：`README.md`、`README_EN.md`、`PRIVACY.md`、`SECURITY.md`、`THIRD_PARTY_NOTICES.md`、`docs/VERIFICATION.md`、`docs/RELEASE_CHECKLIST.md`、虚构演示截图。
 - CI 工作流 `.github/workflows/ci.yml`（本地可审查，最小只读权限，仅使用虚构数据）。
 
+### 修复（发布前审查）
+
+- `scripts/check-release.mjs`：允许正常远程（如 CI 检出的 `origin`），不再把配置远程视为失败；保留密钥、私人标识、禁止路径与嵌套仓库检查，并支持 `--root` 指向待检仓库。
+- 校验器不再把用户正文中的 `[[TODO]]` 等文本误判为模板残留；改为结构化核对标题、页头、payload JSON、正文模板与首页占位是否已替换。
+- 缺少可信节点 ID 时，备用映射键只在本会话内使用，不再跨会话去重或触发冲突；合成会话不参与跨会话去重，并计入 `syntheticIds`。
+- 观察取证只在清理后保留的有效原文片段（`segments`）内匹配，不再从引用区、代码块、对话转录等被剔除内容中选取引文。
+- `verify-archive.mjs` 新增逐消息正文一致性检查：普通用户消息精确比对内容字符，其余消息检查源内容字符按序完整出现，可发现删除、替换或追加可见正文。
+- 修复 Windows 下项目路径含非 ASCII 字符时 `fs.cpSync` 复制 KaTeX 字体导致进程中止的问题，改为逐文件递归复制。
+
 ### 安全
 
 - 聊天正文、标题、ID、附件名、组件表达式全部按不可信输入处理；原始 HTML 转义显示；DIL 组件使用 AST 受限解释器，不使用 `eval` / `new Function`。

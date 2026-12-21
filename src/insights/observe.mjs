@@ -97,17 +97,30 @@ function windowQuote(rawText, index, matchLen) {
   return quote;
 }
 
-/** Find a short contiguous quote in the original text that matches one of the signal patterns. */
-export function quoteFor(rawText, patterns) {
+/**
+ * Find a short contiguous quote in the original text that matches one of the signal patterns.
+ * Only slices listed in `segments` (the text that survived cleaning) are searched, so evidence can
+ * never come from blockquotes, code fences, transcripts or pasted material that was excluded.
+ */
+export function quoteFor(rawText, patterns, segments) {
   if (!rawText) return null;
-  for (const pattern of patterns) {
-    const re = globalRegex(pattern);
-    let m, tries = 0;
-    while ((m = re.exec(rawText)) && tries < 20) {
-      tries++;
-      if (!m[0]) { re.lastIndex++; continue; }
-      const quote = windowQuote(rawText, m.index, m[0].length);
-      if (quote && quote.length >= 2 && rawText.includes(quote) && !SENSITIVE.test(quote)) return quote;
+  const ranges = Array.isArray(segments) && segments.length
+    ? segments
+    : [{ start: 0, end: rawText.length }];
+  for (const range of ranges) {
+    const start = Math.max(0, Math.min(rawText.length, range.start));
+    const end = Math.max(start, Math.min(rawText.length, range.end));
+    const slice = rawText.slice(start, end);
+    if (!slice) continue;
+    for (const pattern of patterns) {
+      const re = globalRegex(pattern);
+      let m, tries = 0;
+      while ((m = re.exec(slice)) && tries < 20) {
+        tries++;
+        if (!m[0]) { re.lastIndex++; continue; }
+        const quote = windowQuote(slice, m.index, m[0].length);
+        if (quote && quote.length >= 2 && slice.includes(quote) && rawText.includes(quote) && !SENSITIVE.test(quote)) return quote;
+      }
     }
   }
   return null;
@@ -135,7 +148,7 @@ export function observe(normalized) {
     const hits = users.filter(u => u.analysisText && testSignal(signal, u.analysisText));
     const candidates = [];
     for (const u of hits) {
-      const quote = quoteFor(u.rawText, signal.patterns);
+      const quote = quoteFor(u.rawText, signal.patterns, u.segments);
       if (quote) candidates.push({ conversationId: u.conversationId, nodeId: u.nodeId, date: u.date, page: u.page, anchor: u.anchor, quote });
     }
     const evidence = selectEvidence(candidates);
@@ -172,7 +185,7 @@ export function observe(normalized) {
       const counterHits = users.filter(u => u.analysisText && COUNTER_PRINCIPLE.test(u.analysisText));
       const counterCandidates = [];
       for (const u of counterHits) {
-        const quote = quoteFor(u.rawText, [COUNTER_PRINCIPLE]);
+        const quote = quoteFor(u.rawText, [COUNTER_PRINCIPLE], u.segments);
         if (quote) counterCandidates.push({ conversationId: u.conversationId, nodeId: u.nodeId, date: u.date, page: u.page, anchor: u.anchor, quote });
       }
       observation.counterEvidence = selectEvidence(counterCandidates, 2);

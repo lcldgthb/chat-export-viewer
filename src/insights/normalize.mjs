@@ -61,7 +61,10 @@ export function normalize(conversations, options = {}) {
       if (role === 'assistant') { assistantMessages++; continue; }
       if (role !== 'user') continue;
       grossUsers++;
-      if (typeof entry.node.id !== 'string' || !entry.node.id) syntheticIds++;
+      // Only an explicit node.id inside a conversation with a real ID is a trustworthy
+      // cross-conversation identity. Mapping-key fallbacks (e.g. "n") are local to this conversation.
+      const trustedNodeId = !model.syntheticId && entry.hasExplicitNodeId ? entry.nodeId : null;
+      if (!trustedNodeId && !model.syntheticId) syntheticIds++;
       const parts = extractParts(msg);
       const timestampRaw = msg.create_time ?? null;
       const signature = canonical({
@@ -72,15 +75,20 @@ export function normalize(conversations, options = {}) {
         parts: msg.content?.parts ?? null,
         attachments: parts.attachmentIds,
       });
-      const prev = seenNodes.get(entry.nodeId);
-      if (prev) {
-        if (prev.signature !== signature) {
-          throw new InsightError(`节点 ID 冲突：${entry.nodeId} 在会话 ${prev.conversationId} 与 ${model.id} 中内容不一致，已停止分析`);
+      if (trustedNodeId) {
+        const prev = seenNodes.get(trustedNodeId);
+        if (prev) {
+          if (prev.conversationId === model.id) {
+            throw new InsightError(`节点 ID 冲突：${trustedNodeId} 在会话 ${model.id} 内重复出现，已停止分析`);
+          }
+          if (prev.signature !== signature) {
+            throw new InsightError(`节点 ID 冲突：${trustedNodeId} 在会话 ${prev.conversationId} 与 ${model.id} 中内容不一致，已停止分析`);
+          }
+          duplicateUsers++;
+          continue;
         }
-        duplicateUsers++;
-        continue;
+        seenNodes.set(trustedNodeId, { signature, conversationId: model.id });
       }
-      seenNodes.set(entry.nodeId, { signature, conversationId: model.id });
       const timestamp = parseTimestamp(msg.create_time);
       let date = null, hour = null;
       if (timestamp != null) {
@@ -91,7 +99,7 @@ export function normalize(conversations, options = {}) {
         hasImage: parts.images > 0,
         emptyText: parts.rawText.trim() === '',
         hasUnknownParts: parts.unknownParts > 0,
-        syntheticId: typeof entry.node.id !== 'string' || !entry.node.id,
+        syntheticId: !trustedNodeId,
       };
       const cleaned = cleanUserText(parts.rawText, flags);
       userCount++;
@@ -108,6 +116,7 @@ export function normalize(conversations, options = {}) {
         anchor: entry.anchor,
         rawText: parts.rawText,
         analysisText: cleaned.text,
+        segments: cleaned.segments,
         cleanReason: cleaned.reason,
         flags,
       });

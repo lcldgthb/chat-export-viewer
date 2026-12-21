@@ -102,10 +102,11 @@ export function buildModels(conversations) {
         continue;
       }
       if (!readableNode(node)) { excluded.other++; continue; }
-      const nodeId = typeof node.id === 'string' && node.id ? node.id : entry.key;
+      const hasExplicitNodeId = typeof node.id === 'string' && node.id.length > 0;
+      const nodeId = hasExplicitNodeId ? node.id : entry.key;
       const isAssistant = role === 'assistant';
       main.push({
-        nodeId, key: entry.key, parent: node.parent ?? null, node, message: m, anchor: `m${main.length}`,
+        nodeId, key: entry.key, hasExplicitNodeId, parent: node.parent ?? null, node, message: m, anchor: `m${main.length}`,
         recap: isAssistant && pendingRecap ? pendingRecap : '',
       });
       if (isAssistant) pendingRecap = '';
@@ -115,7 +116,8 @@ export function buildModels(conversations) {
       if (onMain.has(key) || !node || typeof node !== 'object') continue;
       if (!node.message) continue;
       if (!readableNode(node)) continue;
-      branchEntries.push({ nodeId: typeof node.id === 'string' && node.id ? node.id : key, key, parent: node.parent ?? null, node, message: node.message });
+      const hasExplicitNodeId = typeof node.id === 'string' && node.id.length > 0;
+      branchEntries.push({ nodeId: hasExplicitNodeId ? node.id : key, key, hasExplicitNodeId, parent: node.parent ?? null, node, message: node.message });
     }
     branchEntries.sort((a, b) => {
       const ta = Number.isFinite(a.message.create_time) ? a.message.create_time : 0;
@@ -129,6 +131,7 @@ export function buildModels(conversations) {
       createTime: conv.create_time ?? null,
       updateTime: conv.update_time ?? null,
       page: pageById.get(id),
+      syntheticId: conv.__syntheticConversationId === true,
       main,
       branches,
       excluded,
