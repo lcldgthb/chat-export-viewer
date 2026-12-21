@@ -13,9 +13,36 @@ import { normalizeBaseUrl, readKeyBinding, keyErrorText } from './url.mjs';
 import { createChatAdapter } from './adapter.mjs';
 import { validateBatchResult, validateSynthesisResult } from './validate.mjs';
 import { sanitizeModelText } from './redact.mjs';
-import { resolveAiOutput, resolveStateDir } from './paths.mjs';
-import { createStateStore, StateError, canReserve, reserve, settle, releaseReservation } from './state.mjs';
-import { buildReportModel, writeReportAtomic, computeSelectionMetrics } from './report.mjs';
+import { resolveAiOutput, resolveStateDir, stateDirForOutput } from './paths.mjs';
+import { createStateStore, StateError, canReserve, reserve, settle, releaseReservation, round6, STATE_SCHEMA_VERSION } from './state.mjs';
+import { buildReportModel, writeReportAtomic, computeSelectionMetrics, buildSynthesisMetrics, periodMapOf } from './report.mjs';
+import { verifyObservations } from './evidence.mjs';
+
+const POLICY_LINE = '数据政策与留存政策：政策未核实（本工具不代为核实服务商的数据留存、训练或隐私政策，请自行查阅服务商政策链接）';
+
+function renderScopeLines(selection) {
+  const map = new Map();
+  for (const m of selection.messages) {
+    const u = m.user;
+    if (!map.has(u.conversationId)) map.set(u.conversationId, { code: u.convCode || '?', id: u.conversationId, dates: [], count: 0, refs: [] });
+    const e = map.get(u.conversationId);
+    e.count++; e.refs.push(m.ref);
+    if (u.date) e.dates.push(u.date);
+  }
+  const lines = [];
+  for (const e of map.values()) {
+    const ds = e.dates.slice().sort();
+    const range = ds.length ? ds[0] + '..' + ds[ds.length - 1] : '无有效日期';
+    lines.push('已选会话：code:' + e.code + ' 日期范围 ' + range + '，选中 ' + e.count + ' 条（' + e.refs.join(', ') + '）');
+  }
+  return lines;
+}
+
+function synthesisMetricsLine(selection, context) {
+  const sm = buildSynthesisMetrics(context, selection);
+  const nz = o => Object.entries(o).filter(([, v]) => v).map(([k, v]) => k + '=' + v).join('、') || '无';
+  return '综合轮将附带的最少选区统计：纳入 ' + sm.includedMessages + ' 条，涉及 ' + sm.selectedConversations + ' 段会话、' + sm.knownPeriods + ' 个相对时期' + (sm.hasUnknownPeriod ? '（含无有效时间）' : '') + '；规则领域 ' + nz(sm.ruleDomains) + '；规则目的 ' + nz(sm.rulePurposes) + '；不含绝对日期或真实标识。';
+}
 
 const sha256 = data => crypto.createHash('sha256').update(data).digest('hex');
 function canonical(value) {
@@ -43,16 +70,19 @@ export function renderPreviewText({ context, selection, plan, options, showComma
   lines.push(`选区：总计 ${c.total} 条独立主线用户消息；匹配 ${c.matched} 条；用户排除 ${c.userExcluded} 条；选中 ${c.selected} 条；完全排除 ${c.excluded} 条；纳入发送 ${c.included} 条。`);
   if (selection.userExcluded.length) lines.push(`用户排除编号：${selection.userExcluded.join(', ')}`);
   if (selection.messages.length) lines.push(`选中编号：${selection.messages.map(m => `${m.ref}${m.status === 'excluded' ? '(完全排除)' : ''}`).join(', ')}`);
+  if (selection.messages.length) lines.push(...renderScopeLines(selection));
   const exclReasons = selection.fragmentExcludedCounts || {};
   const reasonKeys = Object.keys(exclReasons);
   if (reasonKeys.length) lines.push(`片段排除计数：${reasonKeys.map(k => `${k}=${exclReasons[k]}`).join('，')}`);
   const messageReasons = {};
   for (const m of selection.excludedMessages) for (const r of m.reasons) messageReasons[r] = (messageReasons[r] || 0) + 1;
   if (Object.keys(messageReasons).length) lines.push(`完全排除原因：${Object.entries(messageReasons).map(([k, v]) => `${k}=${v}`).join('，')}`);
+  lines.push(POLICY_LINE);
   if (!plan) {
     lines.push('没有可发送的脱敏片段（选区为空或全部被排除）；不会生成任何请求。');
     return lines.join('\n') + '\n';
   }
+  if (includedCount(selection) > 0) lines.push(synthesisMetricsLine(selection, context));
   lines.push(`目标：${plan.endpoint}${plan.model === '(未指定)' ? '（尚未指定 --base-url / --model，仅预览）' : ''}`);
   lines.push(`模型：${plan.model}；输出上限字段：${plan.limitField}=${plan.maxOutputTokens}；提示词版本：${plan.promptVersion}；时区：${plan.timezone}`);
   lines.push(`批次：${plan.batches.length} 个（${plan.batches.map(b => `${b.batchId}: ${b.refs.length} 条编号, 估算输入 ${b.estInputTokens} tokens, 请求体 ${b.bodyBytes} bytes`).join('；')}）`);
@@ -69,6 +99,8 @@ export function renderPreviewText({ context, selection, plan, options, showComma
   if (showCommandsHint) lines.push('交互命令：v <U01|B01> 查看最终待发内容；x <U01> 排除消息并重算；r 重算；q 结束');
   return lines.join('\n') + '\n';
 }
+
+function includedCount(selection) { return selection.includedMessages ? selection.includedMessages.length : 0; }
 
 export function renderPreviewView({ selection, plan, target }) {
   const t = String(target || '').trim().toUpperCase();
@@ -159,14 +191,14 @@ function stateOptions(plan, options, filters) {
   return {
     url: { root: plan.root, host: plan.host, path: plan.path, endpoint: plan.endpoint },
     model: plan.model, limitField: plan.limitField, maxRequests: plan.maxRequests, maxInputBytes: plan.maxInputBytes,
-    maxOutputTokens: plan.maxOutputTokens, maxTotalTokens: plan.maxTotalTokens, timeoutMs: options.timeoutMs || 60000,
+    maxOutputTokens: plan.maxOutputTokens, maxTotalTokens: plan.maxTotalTokens, timeoutMs: plan.timeoutMs,
     pricing: plan.pricing, maxCost: plan.maxCost, filters,
   };
 }
 
 function initialState({ context, plan, options, filters, paths, simulated, nowIso }) {
   return {
-    schemaVersion: 1, createdAt: nowIso, updatedAt: nowIso, status: 'running', simulated: !!simulated,
+    schemaVersion: STATE_SCHEMA_VERSION, createdAt: nowIso, updatedAt: nowIso, status: 'running', simulated: !!simulated,
     sourceDir: paths.sourceDir, archiveDir: paths.archiveDir, outputDir: paths.output, stateDir: paths.stateDir,
     timezone: context.timezone, sourceFingerprint: context.sourceFingerprint, archiveFingerprint: context.archiveFingerprint,
     planHash: plan.planHash, promptVersion: plan.promptVersion,
@@ -176,8 +208,8 @@ function initialState({ context, plan, options, filters, paths, simulated, nowIs
       batches: plan.batches.map(b => ({ batchId: b.batchId, refs: [...b.refs], bodySha256: b.bodySha256, bodyBytes: b.bodyBytes, estInputTokens: b.estInputTokens, reservedTokens: b.reservedTokens })),
       synthesisReserve: { reservedTokens: plan.synthesisReserve.reservedTokens, estInputTokens: plan.synthesisReserve.estInputTokens, maxOutputTokens: plan.synthesisReserve.maxOutputTokens },
     },
-    batches: Object.fromEntries(plan.batches.map(b => [b.batchId, { status: 'pending', attempts: 0, retryUsed: 0, reservedTokens: 0, actualTokens: null, result: null, failureReason: null }])),
-    synthesis: { status: 'not_started', attempts: 0, retryUsed: 0, reservedTokens: 0, actualTokens: null, result: null, failureReason: null },
+    batches: Object.fromEntries(plan.batches.map(b => [b.batchId, { status: 'pending', attempts: 0, retryUsed: 0, reservedTokens: 0, actualTokens: null, result: null, failureReason: null, attemptsLog: [] }])),
+    synthesis: { status: 'not_started', attempts: 0, retryUsed: 0, reservedTokens: 0, actualTokens: null, result: null, failureReason: null, attemptsLog: [] },
     ledger: { requestsUsed: 0, tokensActual: 0, tokensOutstanding: 0, costReserved: 0 },
     published: false,
   };
@@ -202,33 +234,47 @@ function validateStoredState(state, plan) {
   if (state.ledger.requestsUsed < attempts) throw new StateError('状态文件账本与尝试次数不一致');
 }
 
-async function sendWithRetry({ kind, id, body, reservedTokens, costEstimate, validate, state, store, plan, adapter, endpoint, apiKey, secrets, sleep, io }) {
+function sumKnownActual(slot) { return slot.attemptsLog.reduce((n, r) => n + (r.actualTokens ?? 0), 0); }
+
+async function sendWithRetry({ kind, id, body, reservedTokens, costEstimate, validate, state, store, plan, adapter, endpoint, apiKey, secrets, sleep, io, shouldStop }) {
+  const slotOf = () => (kind === 'batch' ? state.batches[id] : state.synthesis);
   for (let guard = 0; guard < 5; guard++) {
-    const slot = kind === 'batch' ? state.batches[id] : state.synthesis;
+    if (typeof shouldStop === 'function' && shouldStop()) {
+      const s0 = slotOf();
+      if (s0.status === 'pending') { s0.failureReason = 'interrupted'; store.save(state); }
+      return { status: 'stopped', failureReason: 'interrupted', stop: true };
+    }
+    const slot = slotOf();
     const budget = canReserve(plan, state.ledger, reservedTokens, costEstimate || 0);
     if (!budget.ok) {
       slot.status = 'failed'; slot.failureReason = 'budget_' + budget.reason; store.save(state);
       return { status: 'failed', failureReason: slot.failureReason, stop: true };
     }
-    reserve(state.ledger, reservedTokens, costEstimate || 0);
+    const cost = round6(costEstimate || 0);
+    reserve(state.ledger, reservedTokens, cost);
     slot.status = 'in_flight'; slot.attempts += 1; slot.reservedTokens += reservedTokens;
-    if (kind === 'synthesis' && slot.retryUsed === undefined) slot.retryUsed = 0;
+    const rec = { attempt: slot.attempts, reservedTokens, actualTokens: null, costEstimate: cost, outcome: 'in_flight' };
+    slot.attemptsLog.push(rec);
     store.save(state);
     const res = await adapter.complete({ endpoint, apiKey, body, batchId: kind === 'batch' ? id : 'SYN' });
     if (res.ok) {
       const v = validate(res.content);
+      settle(state.ledger, reservedTokens, res.actualTokens);
+      rec.actualTokens = res.actualTokens == null ? null : res.actualTokens;
+      slot.actualTokens = sumKnownActual(slot);
       if (v.ok) {
-        settle(state.ledger, reservedTokens, res.actualTokens);
-        slot.status = 'done'; slot.actualTokens = res.actualTokens; slot.result = sanitizeResult(v.result, secrets, kind); slot.failureReason = null;
+        rec.outcome = 'ok';
+        slot.status = 'done'; slot.result = sanitizeResult(v.result, secrets, kind); slot.failureReason = null;
         store.save(state);
         return { status: 'done', stop: false };
       }
-      settle(state.ledger, reservedTokens, res.actualTokens);
-      slot.status = 'failed'; slot.actualTokens = res.actualTokens; slot.failureReason = 'invalid_result_' + v.reason;
+      rec.outcome = 'invalid_result';
+      slot.status = 'failed'; slot.failureReason = 'invalid_result_' + v.reason;
       store.save(state);
       return { status: 'failed', failureReason: slot.failureReason, stop: true };
     }
     if (res.code === 'rate_limited') {
+      rec.outcome = 'rate_limited';
       slot.retryUsed = (slot.retryUsed || 0) + 1;
       if (slot.retryUsed > 1) {
         slot.status = 'failed'; slot.failureReason = 'rate_limited'; store.save(state);
@@ -241,13 +287,19 @@ async function sendWithRetry({ kind, id, body, reservedTokens, costEstimate, val
     }
     if (res.code === 'auth_failed') {
       releaseReservation(state.ledger, reservedTokens);
+      rec.outcome = 'auth_failed'; rec.actualTokens = 0;
+      slot.actualTokens = sumKnownActual(slot);
       slot.status = 'auth_failed'; slot.failureReason = 'auth_failed'; store.save(state);
       return { status: 'auth_failed', failureReason: 'auth_failed', stop: true };
     }
     if (res.billingUnknown) {
+      rec.outcome = 'needs_reconciliation';
+      slot.actualTokens = sumKnownActual(slot);
       slot.status = 'needs_reconciliation'; slot.failureReason = res.code; store.save(state);
       return { status: 'needs_reconciliation', failureReason: res.code, stop: true };
     }
+    rec.outcome = 'failed';
+    slot.actualTokens = sumKnownActual(slot);
     slot.status = 'failed'; slot.failureReason = res.code; store.save(state);
     return { status: 'failed', failureReason: res.code, stop: true };
   }
@@ -259,14 +311,14 @@ async function dispatchPendingBatches(rt) {
   for (const b of plan.batches) {
     const slot = state.batches[b.batchId];
     if (slot.status !== 'pending') continue;
-    if (typeof shouldStop === 'function' && shouldStop()) { io.write('[停止] 收到中断信号，停止派发后续批次。\n'); return true; }
     io.write(`[发送] 批次 ${b.batchId}（${b.refs.length} 条编号，预留 ${b.reservedTokens} tokens）...\n`);
     const r = await sendWithRetry({
       kind: 'batch', id: b.batchId, body: b.body, reservedTokens: b.reservedTokens, costEstimate: b.costEstimate ? b.costEstimate.amount : 0,
       validate: content => validateBatchResult(content, { batchId: b.batchId, refs: b.refs }),
-      state, store, plan, adapter, endpoint, apiKey, secrets, sleep, io,
+      state, store, plan, adapter, endpoint, apiKey, secrets, sleep, io, shouldStop,
     });
     if (r.status === 'done') { io.write(`[完成] 批次 ${b.batchId} 已通过结构与证据前置校验。\n`); continue; }
+    if (r.status === 'stopped') { io.write('[停止] 收到中断信号，停止派发后续批次。\n'); return true; }
     io.write(`[停止] 批次 ${b.batchId} 未完成：${r.failureReason}。\n`);
     return true;
   }
@@ -281,7 +333,8 @@ function finalizeIncomplete(rt) {
 }
 
 async function finishAndPublish(rt) {
-  const { plan, state, store, selection, context, outputDir, archiveDir, io, clock, simulated, secrets, adapter, endpoint, apiKey, sleep } = rt;
+  const { plan, state, store, selection, context, outputDir, archiveDir, io, clock, simulated, secrets, adapter, endpoint, apiKey, sleep, shouldStop } = rt;
+  if (typeof shouldStop === 'function' && shouldStop()) { finalizeIncomplete(rt); return EXIT.PARTIAL; }
   if (state.synthesis.status === 'not_started') {
     const doneBatches = plan.batches.filter(b => state.batches[b.batchId].status === 'done');
     if (!doneBatches.length) {
@@ -289,22 +342,39 @@ async function finishAndPublish(rt) {
       io.writeErr('错误：没有任何已核验的批次结果，无法生成报告。\n');
       return EXIT.PARTIAL;
     }
-    const { metrics } = computeSelectionMetrics(context, selection);
-    const candidates = doneBatches.map(b => ({ batchId: b.batchId, result: state.batches[b.batchId].result }));
+    const synthMetrics = buildSynthesisMetrics(context, selection);
+    const messageByRef = new Map(selection.messages.map(m => [m.ref, m]));
+    const evidenceCtx = { outputDir, archiveDir, messageByRef, periodMap: periodMapOf(selection) };
+    const batchVisible = new Map(plan.batches.map(b => [b.batchId, new Map(b.items.map(it => [it.ref, it.text]))]));
+    const candidates = doneBatches.map(b => {
+      const res = state.batches[b.batchId].result;
+      const verified = verifyObservations({ observations: res.observations, source: 'batch', allowedRefs: b.refs, ctx: evidenceCtx, visibleByRef: batchVisible.get(b.batchId) });
+      return {
+        batchId: b.batchId,
+        labels: res.labels,
+        uncertain: res.uncertain,
+        observations: verified.observations.map(o => ({ kind: o.kind, claim: o.claim, support: o.support, counter: o.counter, limits: o.limits, suggestion: o.suggestion })),
+      };
+    });
     const allowedRefs = [...new Set(doneBatches.flatMap(b => b.refs))];
-    const synthReq = buildSynthesisRequest({ plan, metrics: metrics.metrics, candidates, allowedRefs });
-    if (!synthReq.ok) {
+    const reserveCost = plan.synthesisReserve.costEstimate ? plan.synthesisReserve.costEstimate.amount : 0;
+    const budget = canReserve(plan, state.ledger, plan.synthesisReserve.reservedTokens, reserveCost);
+    const synthReq = budget.ok ? buildSynthesisRequest({ plan, metrics: synthMetrics, candidates, allowedRefs }) : null;
+    if (!budget.ok) {
+      state.synthesis.status = 'skipped'; state.synthesis.failureReason = 'budget_' + budget.reason; store.save(state);
+      io.write(`[综合轮] 预算不足（${budget.reason}），跳过综合请求，将生成局部报告。\n`);
+    } else if (!synthReq.ok) {
+      io.write(`[综合轮] 无法生成综合请求（${synthReq.reason}），将生成局部报告。\n`);
       state.synthesis.status = 'skipped'; state.synthesis.failureReason = synthReq.reason; store.save(state);
     } else {
-      const budget = canReserve(plan, state.ledger, synthReq.reservedTokens, synthReq.costEstimate ? synthReq.costEstimate.amount : 0);
-      if (!budget.ok) {
-        state.synthesis.status = 'skipped'; state.synthesis.failureReason = 'budget_' + budget.reason; store.save(state);
-        io.write(`[综合轮] 预算不足（${budget.reason}），跳过综合请求，将生成局部报告。\n`);
-      } else {
+      {
         io.write(`\n[综合轮预览] 已核验批次 ${doneBatches.length} 个，允许编号 ${allowedRefs.length} 个；估算输入 ${synthReq.estInputTokens} tokens，最大输出 ${synthReq.maxOutputTokens}，请求体 ${synthReq.bodyBytes} bytes；费用估算 ${fmtCost(synthReq.costEstimate)}。\n`);
+        io.write(`综合轮本地指标：纳入 ${synthMetrics.includedMessages} 条 / ${synthMetrics.selectedConversations} 段会话 / ${synthMetrics.knownPeriods} 个相对时期（不含绝对日期与真实标识）。\n`);
+        io.write(POLICY_LINE + '\n');
         let confirmed = false;
         if (io.isTTY) {
           for (let t = 0; t < 10; t++) {
+            if (typeof shouldStop === 'function' && shouldStop()) break;
             const line = await io.readLine(`综合轮需单独确认：输入 v 查看综合请求体；输入确认短语 "${synthReq.confirmationPhrase}" 发送；直接回车或其他内容取消（将生成局部报告）> `);
             if (line == null || line === '') break;
             if (line === 'v') { io.write('综合轮完整待发请求体（已脱敏）：\n' + synthReq.body + '\n'); continue; }
@@ -313,19 +383,22 @@ async function finishAndPublish(rt) {
           }
         }
         if (!confirmed) {
+          if (typeof shouldStop === 'function' && shouldStop()) { finalizeIncomplete(rt); return EXIT.PARTIAL; }
           state.synthesis.status = 'skipped'; state.synthesis.failureReason = 'cancelled'; store.save(state);
           io.write('已取消综合轮：不发送综合请求，将生成标明范围的局部报告。\n');
         } else {
           const r = await sendWithRetry({
             kind: 'synthesis', id: 'SYN', body: synthReq.body, reservedTokens: synthReq.reservedTokens, costEstimate: synthReq.costEstimate ? synthReq.costEstimate.amount : 0,
             validate: content => validateSynthesisResult(content, { allowedRefs }),
-            state, store, plan, adapter, endpoint, apiKey, secrets, sleep, io,
+            state, store, plan, adapter, endpoint, apiKey, secrets, sleep, io, shouldStop,
           });
+          if (r.status === 'stopped') { finalizeIncomplete(rt); return EXIT.PARTIAL; }
           io.write(r.status === 'done' ? '[完成] 综合轮已通过校验。\n' : `[停止] 综合轮未完成：${r.failureReason}，将生成局部报告。\n`);
         }
       }
     }
   }
+  if (typeof shouldStop === 'function' && shouldStop()) { finalizeIncomplete(rt); return EXIT.PARTIAL; }
   const generatedAt = new Date((clock && typeof clock.now === 'function' ? clock.now() : Date.now())).toISOString();
   const model = buildReportModel({ context, selection, plan, state, simulated, generatedAt, outputDir, archiveDir, promptVersion: plan.promptVersion });
   try {
@@ -347,7 +420,7 @@ function runtimeFor({ plan, state, store, selection, context, outputDir, archive
   return {
     plan, state, store, selection, context, outputDir, archiveDir, io,
     simulated: !!(deps && deps.simulated),
-    adapter: createChatAdapter({ transport: deps.transport, fetchImpl: deps.fetchImpl, timeoutMs: plan.timeoutMs || 60000 }),
+    adapter: createChatAdapter({ transport: deps.transport, fetchImpl: deps.fetchImpl, timeoutMs: plan.timeoutMs }),
     endpoint: plan.endpoint, apiKey, secrets: [apiKey],
     sleep: (deps.clock && deps.clock.sleep) || defaultSleep,
     clock: deps.clock || { now: () => Date.now() },
@@ -406,6 +479,12 @@ export async function runSendMode({ source, archive, args, options, output, io, 
 }
 
 export async function runResumeMode({ stateDir: stateArg, args, io, env, deps, collectedSecrets }) {
+  const blocked = ['output', 'list', 'preview', 'conversation', 'from', 'to', 'domain', 'purpose', 'exclude', 'all', 'limit-field',
+    'max-requests', 'max-input-bytes', 'max-output-tokens', 'max-total-tokens', 'price-input', 'price-output', 'currency', 'max-cost', 'timeout-ms']
+    .filter(k => args[k] !== undefined);
+  if (blocked.length) {
+    throw new AiError('恢复模式不接受更改范围、排除、预算、费用、模型或超时的参数：' + blocked.map(k => '--' + k).join('、') + '；如需变更请用新的输出目录重新发送', 'USAGE');
+  }
   const stateDir = resolveStateDir(stateArg);
   const store = createStateStore(stateDir);
   if (!store.exists()) throw new StateError('状态目录缺少 state.json');
@@ -414,6 +493,16 @@ export async function runResumeMode({ stateDir: stateArg, args, io, env, deps, c
     const state = store.load();
     if (state.published || state.status === 'completed' || state.status === 'partial') throw new StateError('该状态已完成并发布，不会重复发送');
     if (fs.existsSync(state.outputDir)) throw new StateError('输出目录已存在，拒绝覆盖或重复发布');
+    if (path.resolve(state.stateDir) !== stateDir || path.resolve(stateDirForOutput(state.outputDir)) !== stateDir) {
+      throw new StateError('状态目录与记录的输出目录不对应，拒绝恢复');
+    }
+    const isInsideDir = (a, b) => { const rel = path.relative(b, a); return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel)); };
+    const realSource = fs.realpathSync.native(state.sourceDir);
+    const realArchive = fs.realpathSync.native(state.archiveDir);
+    const outAbs = path.resolve(state.outputDir);
+    for (const protectedDir of [realSource, realArchive, stateDir]) {
+      if (isInsideDir(outAbs, protectedDir) || isInsideDir(protectedDir, outAbs)) throw new StateError('输出目录与源、档案或状态目录重叠，拒绝恢复');
+    }
     if (args.source !== undefined && path.resolve(args.source) !== state.sourceDir) throw new StateError('--source 与状态记录不一致');
     if (args.archive !== undefined && path.resolve(args.archive) !== state.archiveDir) throw new StateError('--archive 与状态记录不一致');
     const opt = state.options;
@@ -442,7 +531,7 @@ export async function runResumeMode({ stateDir: stateArg, args, io, env, deps, c
     const selection = selectMessages(context, filters);
     const planOptions = {
       url, model: opt.model, limitField: opt.limitField, maxRequests: opt.maxRequests, maxInputBytes: opt.maxInputBytes,
-      maxOutputTokens: opt.maxOutputTokens, maxTotalTokens: opt.maxTotalTokens, timeoutMs: opt.timeoutMs || 60000,
+      maxOutputTokens: opt.maxOutputTokens, maxTotalTokens: opt.maxTotalTokens, timeoutMs: opt.timeoutMs,
       pricing: opt.pricing, maxCost: opt.maxCost,
     };
     const plan = buildPlan({ context, selection, options: planOptions });
@@ -456,9 +545,17 @@ export async function runResumeMode({ stateDir: stateArg, args, io, env, deps, c
     let dirty = false;
     for (const b of plan.batches) {
       const slot = state.batches[b.batchId];
-      if (slot.status === 'in_flight') { slot.status = 'needs_reconciliation'; slot.failureReason = 'interrupted'; dirty = true; }
+      if (slot.status === 'in_flight') {
+        const last = slot.attemptsLog[slot.attemptsLog.length - 1];
+        if (last && last.outcome === 'in_flight') last.outcome = 'interrupted';
+        slot.status = 'needs_reconciliation'; slot.failureReason = 'interrupted'; dirty = true;
+      }
     }
-    if (state.synthesis.status === 'in_flight') { state.synthesis.status = 'needs_reconciliation'; state.synthesis.failureReason = 'interrupted'; dirty = true; }
+    if (state.synthesis.status === 'in_flight') {
+      const last = state.synthesis.attemptsLog[state.synthesis.attemptsLog.length - 1];
+      if (last && last.outcome === 'in_flight') last.outcome = 'interrupted';
+      state.synthesis.status = 'needs_reconciliation'; state.synthesis.failureReason = 'interrupted'; dirty = true;
+    }
     if (dirty) store.save(state);
 
     const done = plan.batches.filter(b => state.batches[b.batchId].status === 'done').map(b => b.batchId);
@@ -469,12 +566,28 @@ export async function runResumeMode({ stateDir: stateArg, args, io, env, deps, c
       batches: Object.fromEntries(plan.batches.map(b => [b.batchId, { status: state.batches[b.batchId].status, attempts: state.batches[b.batchId].attempts }])),
       synthesis: state.synthesis.status,
     })).slice(0, 8).toUpperCase();
-    io.write(`[恢复] 状态目录：${stateDir}\n已成功批次：${done.join(', ') || '无'}；待发送批次：${pending.join(', ') || '无'}；不重发/待核对：${held.join(', ') || '无'}\n`);
-    io.write(`已用请求 ${state.ledger.requestsUsed}/${plan.maxRequests}；tokens 实际 ${state.ledger.tokensActual} + 预扣未对账 ${state.ledger.tokensOutstanding} = ${state.ledger.tokensActual + state.ledger.tokensOutstanding}/${plan.maxTotalTokens}；待核对与预扣额度不会重置。\n`);
+    io.write(`[恢复] 状态目录：${stateDir}\n目标：${plan.endpoint}；模型：${plan.model}；输出上限字段：${plan.limitField}=${plan.maxOutputTokens}；超时：${plan.timeoutMs} ms\n`);
+    io.write('选区：' + selection.messages.map(m => m.ref).join(', ') + '\n');
+    io.write(renderScopeLines(selection).join('\n') + '\n');
+    io.write(`已成功批次：${done.join(', ') || '无'}；待发送批次：${pending.join(', ') || '无'}；不重发/待核对：${held.join(', ') || '无'}\n`);
+    io.write('待发内容查看方式：确认前输入 v B01 或 v U01 可查看最终待发请求体/脱敏文本。\n');
+    const remainingReq = Math.max(0, plan.maxRequests - state.ledger.requestsUsed);
+    const remainingTok = Math.max(0, plan.maxTotalTokens - (state.ledger.tokensActual + state.ledger.tokensOutstanding));
+    io.write(`已用请求 ${state.ledger.requestsUsed}/${plan.maxRequests}（剩余 ${remainingReq}）；tokens 实际 ${state.ledger.tokensActual} + 预扣未对账 ${state.ledger.tokensOutstanding} = ${state.ledger.tokensActual + state.ledger.tokensOutstanding}/${plan.maxTotalTokens}（剩余 ${remainingTok}）；待核对与预扣额度不会重置。\n`);
+    if (plan.pricing.known) io.write(`费用估算：已预留上限 ${state.ledger.costReserved} ${plan.pricing.currency}（不是账单上限）。\n`);
+    else io.write('费用：费用未知（未提供经核实的单价与币种，不当作 0，不承诺账单上限）。\n');
+    io.write(POLICY_LINE + '\n');
     io.write(`恢复前需重新确认。确认短语：${phrase}\n`);
     if (!io.isTTY) { io.writeErr('错误：恢复需要交互式终端重新确认；未读取 Key，未发送任何请求。\n'); return EXIT.CANCELLED; }
-    const line = await io.readLine(`输入确认短语 "${phrase}" 继续；直接回车或输入其他内容取消 > `);
-    if (line !== phrase) { io.write('已取消恢复：未读取 Key，未发送任何请求。\n'); return EXIT.CANCELLED; }
+    let confirmedResume = false;
+    for (let t = 0; t < 10; t++) {
+      const line = await io.readLine(`输入 v <B01|U01> 查看待发内容；输入确认短语 "${phrase}" 继续；直接回车或输入其他内容取消 > `);
+      if (line == null || line === '') break;
+      if (line.startsWith('v ')) { io.write(sanitizeForTerminal(renderPreviewView({ selection, plan, target: line.slice(2) }))); continue; }
+      if (line === phrase) { confirmedResume = true; break; }
+      break;
+    }
+    if (!confirmedResume) { io.write('已取消恢复：未读取 Key，未发送任何请求。\n'); return EXIT.CANCELLED; }
     const binding = readKeyBinding(env, url.root);
     if (!binding.ok) { io.writeErr('错误：' + keyErrorText(binding.reason) + '\n'); return EXIT.CANCELLED; }
     collectedSecrets.push(binding.key);

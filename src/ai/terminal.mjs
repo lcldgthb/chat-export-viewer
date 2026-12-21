@@ -14,6 +14,7 @@ export function sanitizeForTerminal(value) {
 export function createTerminalIO({ input = stdin, output = stdout, error = stderr } = {}) {
   const interactive = !!(input.isTTY && output.isTTY);
   let rl = null;
+  let cancelled = false;
   const ensureRl = () => {
     if (!rl) rl = readline.createInterface({ input, output });
     return rl;
@@ -23,9 +24,15 @@ export function createTerminalIO({ input = stdin, output = stdout, error = stder
     write(text) { output.write(sanitizeForTerminal(text)); },
     writeErr(text) { error.write(sanitizeForTerminal(text)); },
     async readLine(prompt) {
-      if (!interactive) return null;
-      const answer = await ensureRl().question(prompt);
-      return String(answer ?? '').trim();
+      if (!interactive || cancelled) return null;
+      try {
+        const answer = await ensureRl().question(prompt);
+        return String(answer ?? '').trim();
+      } catch { return null; }
+    },
+    cancel() {
+      cancelled = true;
+      if (rl) { try { rl.close(); } catch { /* ignore */ } rl = null; }
     },
     close() { if (rl) { try { rl.close(); } catch { /* ignore */ } rl = null; } },
   };

@@ -31,12 +31,16 @@ export function validateArchiveTarget(archiveDir, page, anchor, nodeId) {
   return !!tag && tag.includes(`data-node-id="${escapeAttr(nodeId)}"`);
 }
 
-/** Pick a short contiguous quote (<= 80 code points) from approved redacted text, verbatim in raw. */
-export function pickQuote(message) {
+/**
+ * Pick a short contiguous quote (<= 80 code points) from approved redacted text, verbatim in raw.
+ * When visibleText is given (per-batch evidence), only that batch's visible text may be quoted.
+ */
+export function pickQuote(message, visibleText) {
   if (!message || message.status !== 'included') return null;
   const raw = String(message.user.rawText || '');
-  for (const frag of message.fragments) {
-    const pieces = String(frag.text).split(PH_SPLIT).map(p => p.trim()).filter(Boolean);
+  const sources = typeof visibleText === 'string' ? [visibleText] : message.fragments.map(f => f.text);
+  for (const sourceText of sources) {
+    const pieces = String(sourceText).split(PH_SPLIT).map(p => p.trim()).filter(Boolean);
     for (const piece of pieces) {
       if (containsPlaceholder(piece) || containsSensitiveSpan(piece)) continue;
       const clean = piece.replace(/^[>#*\-+\s]+/, '').trim();
@@ -53,6 +57,7 @@ export function pickQuote(message) {
       for (const c of cands) {
         if (!c || Array.from(c).length < 2 || Array.from(c).length > 80) continue;
         if (!raw.includes(c)) continue;
+        if (typeof visibleText === 'string' && !visibleText.includes(c)) continue;
         if (containsPlaceholder(c) || containsSensitiveSpan(c)) continue;
         return c;
       }
@@ -61,10 +66,10 @@ export function pickQuote(message) {
   return null;
 }
 
-export function buildEvidence(ref, ctx) {
+export function buildEvidence(ref, ctx, visibleText) {
   const msg = ctx.messageByRef.get(ref);
   if (!msg || msg.status !== 'included') return null;
-  const quote = pickQuote(msg);
+  const quote = pickQuote(msg, visibleText);
   if (!quote) return null;
   const { page, anchor, nodeId, conversationId, date } = msg.user;
   if (!validateArchiveTarget(ctx.archiveDir, page, anchor, nodeId)) return null;
@@ -77,19 +82,30 @@ export function buildEvidence(ref, ctx) {
  * Attach locally verified evidence to model observations. Any observation whose support
  * evidence cannot be verified is dropped; unsupported multi-day claims are rejected.
  */
-export function verifyObservations({ observations, source, allowedRefs, ctx }) {
+export function verifyObservations({ observations, source, allowedRefs, ctx, visibleByRef }) {
   const out = [];
   const rejected = [];
+  const visibleFor = r => {
+    if (!visibleByRef) return undefined;
+    const text = visibleByRef.get(r);
+    return typeof text === 'string' ? text : null;
+  };
   for (const obs of observations || []) {
     if (!Array.isArray(obs.support) || !obs.support.length || obs.support.some(r => !allowedRefs.includes(r))) {
       rejected.push({ source, reason: 'invalid_ref' });
       continue;
     }
-    const support = obs.support.map(r => buildEvidence(r, ctx));
+    const support = obs.support.map(r => {
+      const visible = visibleFor(r);
+      if (visible === null) return null;
+      return buildEvidence(r, ctx, visible);
+    });
     if (support.some(e => !e)) { rejected.push({ source, reason: 'evidence_missing' }); continue; }
     const counter = [];
     for (const r of obs.counter || []) {
-      const e = buildEvidence(r, ctx);
+      const visible = visibleFor(r);
+      if (visible === null) continue;
+      const e = buildEvidence(r, ctx, visible);
       if (e) counter.push(e);
     }
     if (MULTI_DAY_RE.test(obs.claim) || MULTI_DAY_RE.test(obs.suggestion || '')) {

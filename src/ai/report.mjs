@@ -19,9 +19,49 @@ const EXIT_REASONS = {
 };
 const PERIOD_LABEL = d => d || '无有效日期';
 
-function periodMapOf(selection) {
+export function periodMapOf(selection) {
   const dates = [...new Set(selection.includedMessages.map(m => m.user.date).filter(Boolean))].sort();
   return new Map(dates.map((d, i) => [d, 'D' + (i + 1)]));
+}
+
+/**
+ * Minimal, previewable selection metrics for the synthesis round.
+ * Dates are replaced by relative periods (D1, D2, ...); no absolute dates, real IDs or titles.
+ * Only periods that actually contain selected messages are listed (no zero-filled calendar).
+ */
+export function buildSynthesisMetrics(context, selection) {
+  const included = selection.includedMessages;
+  const pm = periodMapOf(selection);
+  const periodOrder = [];
+  const periodCounts = new Map();
+  const periodConvs = new Map();
+  const ruleDomainAll = Object.fromEntries(DOMAINS.map(d => [d, 0]));
+  const rulePurposeAll = Object.fromEntries(PURPOSES.map(p => [p, 0]));
+  for (const m of included) {
+    const period = m.user.date ? (pm.get(m.user.date) || 'unknown') : 'unknown';
+    if (!periodCounts.has(period)) {
+      periodCounts.set(period, 0);
+      periodConvs.set(period, new Set());
+      periodOrder.push(period);
+    }
+    periodCounts.set(period, periodCounts.get(period) + 1);
+    periodConvs.get(period).add(m.user.conversationId);
+    const label = context.ruleLabelOf(m.user);
+    ruleDomainAll[label.domain]++;
+    rulePurposeAll[label.purpose]++;
+  }
+  periodOrder.sort((a, b) => (a === 'unknown' ? 1 : b === 'unknown' ? -1 : Number(a.slice(1)) - Number(b.slice(1))));
+  const periods = periodOrder.map(period => ({ period, messages: periodCounts.get(period), conversations: periodConvs.get(period).size }));
+  const nonzero = obj => Object.fromEntries(Object.entries(obj).filter(([, v]) => v > 0));
+  return {
+    includedMessages: included.length,
+    selectedConversations: new Set(included.map(m => m.user.conversationId)).size,
+    knownPeriods: pm.size,
+    hasUnknownPeriod: periodOrder.includes('unknown'),
+    periods,
+    ruleDomains: nonzero(ruleDomainAll),
+    rulePurposes: nonzero(rulePurposeAll),
+  };
 }
 
 export function computeSelectionMetrics(context, selection) {
@@ -128,9 +168,10 @@ export function buildReportModel({ context, selection, plan, state, simulated, g
 
   const observations = [];
   const rejected = [];
+  const batchVisible = new Map((plan ? plan.batches : []).map(b => [b.batchId, new Map(b.items.map(it => [it.ref, it.text]))]));
   const doneBatches = plan ? plan.batches.filter(b => state.batches[b.batchId]?.status === 'done' && state.batches[b.batchId].result) : [];
   for (const b of doneBatches) {
-    const res = verifyObservations({ observations: state.batches[b.batchId].result.observations, source: 'batch', allowedRefs: b.refs, ctx: evidenceCtx });
+    const res = verifyObservations({ observations: state.batches[b.batchId].result.observations, source: 'batch', allowedRefs: b.refs, ctx: evidenceCtx, visibleByRef: batchVisible.get(b.batchId) });
     for (const o of res.observations) observations.push({ ...o, batchId: b.batchId });
     rejected.push(...res.rejected);
   }

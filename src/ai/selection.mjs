@@ -142,11 +142,35 @@ export function hasSelectionFilters(filters) {
   return !!(filters.all || filters.conversations.length || filters.from || filters.to || filters.domains.length || filters.purposes.length);
 }
 
-function resolveConversationToken(context, token, flag) {
-  if (context.convById.has(token)) return token;
+function resolveConversationToken(context, rawToken, flag) {
+  const token = String(rawToken ?? "").trim();
+  if (!token) throw new AiError(flag + " 不能为空", "USAGE");
   const lower = token.toLowerCase();
-  if (/^c\d+$/.test(lower) && context.convByCode.has(lower)) return context.convByCode.get(lower);
-  throw new AiError(`${flag} 指定了不存在的会话编号或 ID（请先用 --list 查看本地编号）`, 'USAGE');
+  if (lower.startsWith("code:")) {
+    const code = token.slice(5).trim().toLowerCase();
+    if (!/^c\d+$/.test(code) || !context.convByCode.has(code)) {
+      throw new AiError(flag + " 的本地会话编号不存在（示例：code:C1；请先用 --list 查看）", "USAGE");
+    }
+    return context.convByCode.get(code);
+  }
+  if (lower.startsWith("id:")) {
+    const id = token.slice(3);
+    if (!context.convById.has(id)) throw new AiError(flag + " 的会话 ID 不存在（请先用 --list 查看）", "USAGE");
+    return id;
+  }
+  const byId = context.convById.has(token) ? token : null;
+  const codeMatch = /^c\d+$/.test(lower) && context.convByCode.has(lower) ? context.convByCode.get(lower) : null;
+  const ciId = [...context.convById.keys()].find(id => id.toLowerCase() === lower) || null;
+  if (codeMatch && ciId && ciId !== codeMatch) {
+    throw new AiError(flag + " 的取值同时匹配本地会话编号 " + lower.toUpperCase() + " 与另一段会话的真实 ID，存在歧义；请改用显式写法 code:" + lower.toUpperCase() + " 或 id:" + token + "（可用 --list 查看）", "USAGE");
+  }
+  if (byId) return byId;
+  if (codeMatch) return codeMatch;
+  if (ciId) {
+    // Case-insensitive ID matching is only accepted when it cannot collide with a local code.
+    if (token === ciId) return ciId;
+  }
+  throw new AiError(flag + " 指定了不存在的会话编号或 ID（请先用 --list 查看本地编号；可用 code:C1 或 id:<会话ID> 显式指定）", "USAGE");
 }
 
 function parseExcludeToken(context, token) {
@@ -288,12 +312,12 @@ export function renderList(context, selection) {
       if (!matched.length && !selection.messages.some(m => m.conversationId === conv.id)) continue;
       extra = `  匹配 ${matched.length} 条：${selectedRefs.length ? selectedRefs.join(', ') : '（均被排除）'}`;
     }
-    lines.push(`${code}  ${conv.id}  ${range}  用户消息 ${convUsers.length} 条（${refs}）${extra}`);
+    lines.push(`${code}  ${conv.id}  ${range}  用户消息 ${convUsers.length} 条（${refs}）  选择：--conversation code:${code} 或 --conversation id:${conv.id}${extra}`);
   }
   if (showMatched) {
     lines.push(`筛选结果：匹配 ${selection.counts.matched} 条，用户排除 ${selection.counts.userExcluded} 条，选中 ${selection.counts.selected} 条；完全排除 ${selection.counts.excluded} 条，纳入 ${selection.counts.included} 条`);
   } else {
-    lines.push('提示：默认不选中任何消息；请用 --conversation / --from / --to / --domain 筛选，或显式加 --all 选择全量。');
+    lines.push('提示：默认不选中任何消息；请用 --conversation code:C1（或 id:<会话ID>）/ --from / --to / --domain 筛选，或显式加 --all 选择全量。');
   }
   return lines.join('\n') + '\n';
 }

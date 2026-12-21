@@ -95,7 +95,10 @@ export function createChatAdapter(options = {}) {
       }
       const message = choice.message;
       if (!message || typeof message !== 'object') return { ok: false, code: 'response_invalid', status, retryable: false, billingUnknown: false };
-      if (message.tool_calls !== undefined || message.function_call !== undefined || message.refusal !== undefined) {
+      const hasToolCalls = message.tool_calls !== undefined && message.tool_calls !== null && !(Array.isArray(message.tool_calls) && message.tool_calls.length === 0);
+      const hasFunctionCall = message.function_call !== undefined && message.function_call !== null;
+      const hasRefusal = message.refusal !== undefined && message.refusal !== null && !(typeof message.refusal === 'string' && message.refusal.trim() === '');
+      if (hasToolCalls || hasFunctionCall || hasRefusal) {
         return { ok: false, code: 'response_invalid', status, retryable: false, billingUnknown: false };
       }
       if (typeof message.content !== 'string') return { ok: false, code: 'response_invalid', status, retryable: false, billingUnknown: false };

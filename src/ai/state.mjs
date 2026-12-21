@@ -1,15 +1,18 @@
 // Private state directory: atomic writes, single-process lock, conservative budget ledger
-// and strict shape validation for resume. Never stores API keys, auth headers, full requests
-// or raw responses; only validated structured results and hashes.
+// and strict shape/ledger validation for resume. Never stores API keys, auth headers, full
+// requests or raw responses; only validated structured results, hashes and per-attempt records.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { AiError } from './errors.mjs';
 
+export const STATE_SCHEMA_VERSION = 2;
 const BATCH_STATUSES = ['pending', 'in_flight', 'done', 'failed', 'auth_failed', 'needs_reconciliation'];
 const SYNTH_STATUSES = ['not_started', 'in_flight', 'done', 'failed', 'auth_failed', 'needs_reconciliation', 'skipped'];
+const ATTEMPT_OUTCOMES = ['ok', 'invalid_result', 'rate_limited', 'auth_failed', 'failed', 'needs_reconciliation', 'in_flight', 'interrupted'];
 const isInt = (n, min = 0) => Number.isInteger(n) && n >= min;
+export const round6 = n => Math.round((Number(n) || 0) * 1e6) / 1e6;
 
 export class StateError extends AiError {
   constructor(message) { super(message, 'VALIDATION'); this.name = 'StateError'; }
@@ -37,6 +40,7 @@ export function createStateStore(stateDir) {
       }
     },
     releaseLock() {
+      // Only removes a lock created by this store instance; never deletes another process's lock.
       if (!lockHeld) return;
       try { fs.unlinkSync(lockFile); } catch { /* ignore */ }
       lockHeld = false;
@@ -59,10 +63,52 @@ export function createStateStore(stateDir) {
   };
 }
 
+function validateSlot(slot, statuses, label) {
+  if (!slot || typeof slot !== 'object' || Array.isArray(slot)) throw new StateError(`状态文件${label}无效`);
+  if (!statuses.includes(slot.status)) throw new StateError(`状态文件${label}状态值无效`);
+  if (!isInt(slot.attempts) || !isInt(slot.retryUsed) || !isInt(slot.reservedTokens) || !(slot.actualTokens === null || isInt(slot.actualTokens))) {
+    throw new StateError(`状态文件${label}计数无效`);
+  }
+  if (!Array.isArray(slot.attemptsLog) || slot.attemptsLog.length !== slot.attempts) {
+    throw new StateError(`状态文件${label}逐次尝试记录与尝试次数不一致`);
+  }
+  let reservedSum = 0, actualSum = 0, rateLimited = 0;
+  slot.attemptsLog.forEach((rec, i) => {
+    if (!rec || typeof rec !== 'object' || rec.attempt !== i + 1) throw new StateError(`状态文件${label}尝试记录序号无效`);
+    if (!isInt(rec.reservedTokens, 1) || !(rec.actualTokens === null || isInt(rec.actualTokens)) || typeof rec.costEstimate !== 'number' || !Number.isFinite(rec.costEstimate) || rec.costEstimate < 0) {
+      throw new StateError(`状态文件${label}尝试记录额度无效`);
+    }
+    if (!ATTEMPT_OUTCOMES.includes(rec.outcome)) throw new StateError(`状态文件${label}尝试结果无效`);
+    reservedSum += rec.reservedTokens;
+    actualSum += rec.actualTokens ?? 0;
+    if (rec.outcome === 'rate_limited') rateLimited++;
+  });
+  if (reservedSum !== slot.reservedTokens) throw new StateError(`状态文件${label}预留 token 与逐次记录不一致`);
+  if (actualSum !== (slot.actualTokens ?? 0)) throw new StateError(`状态文件${label}实际 token 与逐次记录不一致`);
+  if (rateLimited !== slot.retryUsed) throw new StateError(`状态文件${label}重试计数与逐次记录不一致`);
+  const last = slot.attemptsLog[slot.attemptsLog.length - 1];
+  if (slot.status === 'pending') {
+    if (!(slot.attempts === 0 || (last && last.outcome === 'rate_limited'))) throw new StateError(`状态文件${label}待发送状态与尝试记录矛盾`);
+  } else if (slot.status === 'not_started' || slot.status === 'skipped') {
+    if (slot.attempts !== 0) throw new StateError(`状态文件${label}未开始状态与尝试记录矛盾`);
+  } else if (slot.status === 'in_flight') {
+    if (!last || last.outcome !== 'in_flight') throw new StateError(`状态文件${label}进行中状态与尝试记录矛盾`);
+  } else if (slot.status === 'done') {
+    if (!last || last.outcome !== 'ok' || !slot.result) throw new StateError(`状态文件${label}完成状态与结果/尝试记录矛盾`);
+  } else if (slot.status === 'failed') {
+    if (!last || !['invalid_result', 'failed', 'rate_limited'].includes(last.outcome)) throw new StateError(`状态文件${label}失败状态与尝试记录矛盾`);
+  } else if (slot.status === 'auth_failed') {
+    if (!last || last.outcome !== 'auth_failed') throw new StateError(`状态文件${label}鉴权失败状态与尝试记录矛盾`);
+  } else if (slot.status === 'needs_reconciliation') {
+    if (!last || !['needs_reconciliation', 'interrupted'].includes(last.outcome)) throw new StateError(`状态文件${label}待核对状态与尝试记录矛盾`);
+  }
+  if (slot.status !== 'done' && slot.result != null) throw new StateError(`状态文件${label}包含不应存在的已核验结果`);
+}
+
 function validateStateShape(state) {
   if (!state || typeof state !== 'object' || Array.isArray(state)) throw new StateError('状态文件结构无效');
-  if (state.schemaVersion !== 1) throw new StateError('状态文件版本不受支持');
-  for (const key of ['sourceDir', 'archiveDir', 'outputDir', 'timezone', 'sourceFingerprint', 'archiveFingerprint', 'status', 'planHash']) {
+  if (state.schemaVersion !== STATE_SCHEMA_VERSION) throw new StateError('状态文件版本不兼容或不受支持，请用新的输出目录重新发送');
+  for (const key of ['sourceDir', 'archiveDir', 'outputDir', 'stateDir', 'timezone', 'sourceFingerprint', 'archiveFingerprint', 'status', 'planHash']) {
     if (typeof state[key] !== 'string' || !state[key]) throw new StateError('状态文件缺少必要字段');
   }
   if (!['running', 'incomplete', 'completed', 'partial', 'failed'].includes(state.status)) throw new StateError('状态文件状态值无效');
@@ -89,23 +135,26 @@ function validateStateShape(state) {
   }
   const bs = state.batches;
   if (!bs || typeof bs !== 'object' || Array.isArray(bs)) throw new StateError('状态文件批次状态无效');
-  for (const id of ids) {
-    const b = bs[id];
-    if (!b || typeof b !== 'object' || !BATCH_STATUSES.includes(b.status)) throw new StateError('状态文件批次状态值无效');
-    if (!isInt(b.attempts) || !isInt(b.retryUsed) || !isInt(b.reservedTokens) || !(b.actualTokens === null || isInt(b.actualTokens))) {
-      throw new StateError('状态文件批次计数无效');
-    }
-  }
+  for (const id of ids) validateSlot(bs[id], BATCH_STATUSES, '批次');
   for (const id of Object.keys(bs)) if (!ids.has(id)) throw new StateError('状态文件包含计划外的批次');
-  const s = state.synthesis;
-  if (!s || typeof s !== 'object' || !SYNTH_STATUSES.includes(s.status) || !isInt(s.attempts) || !isInt(s.reservedTokens) || !(s.actualTokens === null || isInt(s.actualTokens))) {
-    throw new StateError('状态文件综合轮状态无效');
-  }
+  validateSlot(state.synthesis, SYNTH_STATUSES, '综合轮');
+
   const l = state.ledger;
-  if (!l || typeof l !== 'object' || !isInt(l.requestsUsed) || !isInt(l.tokensActual) || !isInt(l.tokensOutstanding) || typeof l.costReserved !== 'number' || l.costReserved < 0) {
+  if (!l || typeof l !== 'object' || !isInt(l.requestsUsed) || !isInt(l.tokensActual) || !isInt(l.tokensOutstanding) || typeof l.costReserved !== 'number' || !Number.isFinite(l.costReserved) || l.costReserved < 0) {
     throw new StateError('状态文件账本无效');
   }
-  if (l.requestsUsed < 0 || l.tokensOutstanding < 0) throw new StateError('状态文件账本为负');
+  const allRecords = [...Object.values(bs).flatMap(s => s.attemptsLog), ...state.synthesis.attemptsLog];
+  let requests = 0, actual = 0, outstanding = 0, cost = 0;
+  for (const rec of allRecords) {
+    requests += 1;
+    actual += rec.actualTokens ?? 0;
+    if (rec.actualTokens === null && rec.outcome !== 'auth_failed') outstanding += rec.reservedTokens;
+    cost += rec.costEstimate;
+  }
+  if (l.requestsUsed !== requests) throw new StateError('状态文件账本请求数与逐次尝试记录不一致');
+  if (l.tokensActual !== actual) throw new StateError('状态文件账本已用 token 与逐次尝试记录不一致');
+  if (l.tokensOutstanding !== outstanding) throw new StateError('状态文件账本预扣 token 与逐次尝试记录不一致');
+  if (Math.abs(l.costReserved - round6(cost)) > 1e-9) throw new StateError('状态文件账本估算金额与逐次尝试记录不一致');
 }
 
 export function usedTokens(ledger) { return ledger.tokensActual + ledger.tokensOutstanding; }
@@ -120,7 +169,7 @@ export function canReserve(plan, ledger, reservedTokens, estimatedCost) {
 export function reserve(ledger, reservedTokens, estimatedCost = 0) {
   ledger.requestsUsed += 1;
   ledger.tokensOutstanding += reservedTokens;
-  ledger.costReserved = Math.round((ledger.costReserved + (estimatedCost || 0)) * 1e6) / 1e6;
+  ledger.costReserved = round6(ledger.costReserved + (estimatedCost || 0));
 }
 
 /** Trusted usage reconciles the pre-reservation; without usage the reservation stays held. */
