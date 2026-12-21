@@ -2,7 +2,7 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格；版本号使用语义化版本。
 
-## [1.0.0] - 2026-12-21
+## 1.0.0 - 2026-12-21
 
 第一版（V1）：默认离线还原聊天记录，可选五项免 Key 本地分析。**不包含任何 AI 分析功能**（第二版仅规划，未实施）。
 
@@ -35,5 +35,3 @@
 
 - 仅实现第一版；第二版 AI 分析（自备 API Key）不在本版本范围内。
 - 未发布到任何远程仓库；GitHub 仓库名、归属、许可证署名与可见性由仓库所有者确认后再发布。
-
-[1.0.0]: https://example.invalid/localchatarchive/releases/tag/v1.0.0
