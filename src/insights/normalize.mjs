@@ -49,8 +49,9 @@ export function normalize(conversations, options = {}) {
   let grossUsers = 0, duplicateUsers = 0, unknownTime = 0;
   let branchUsers = 0, assistantMessages = 0, branchMessages = 0, syntheticIds = options.inputSyntheticIds || 0;
 
+  const byId = new Map(conversations.map(c => [c.id ?? c.conversation_id, c]));
   const conversationsSummary = sorted.map(model => {
-    const conv = conversations.find(c => (c.id ?? c.conversation_id) === model.id);
+    const conv = byId.get(model.id);
     const createdMs = parseTimestamp(conv?.create_time);
     let createdDate = null;
     if (createdMs != null) createdDate = localParts(createdMs, timezone).date;
