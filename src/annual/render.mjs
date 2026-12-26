@@ -29,6 +29,9 @@ export function annualFiles(data, {root='../', ai=null, demo=false}={}) {
     lines.push('', '## '+y.year+' 年', '', y.start+' 至 '+y.end+'，共 '+y.count+' 条发言，'+y.chats+' 段对话，活跃 '+y.days+' 天，最长连续 '+y.streak+' 天。',
       '', '常聊领域为 '+(leaders(y.domains).join('、')||'未确定')+'。最高峰为 '+y.peak.date+'，当天发言 '+y.peak.count+' 条。', '',
       '从 '+link(y.first)+' 到 '+link(y.last)+'。');
+    lines.push('', '同一对话当年首条之后又发言 '+y.depth.continuations+' 次，'+y.depth.returning+' 段对话跨日继续，'+y.depth.ten+' 段对话中发言至少 10 次。',
+      '', '输入 '+y.characters+' 个字符，包含粘贴内容、代码和空白。凌晨 0 至 5 点前有 '+y.nightDays+' 天、'+y.night+' 条发言。'+(y.late?'其中有一次在 '+link(y.late)+'。':''),
+      '', '提问六维按匹配发言数统计，同一条可匹配多项。'+y.radar.map(a=>a.label+' '+a.count+' 条').join('、')+'。');
     if (y.revisit) lines.push('', '相隔 '+y.revisit.days+' 天再聊，从 '+link(y.revisit.first)+' 到 '+link(y.revisit.last)+'。');
     for (const b of y.badges) lines.push('', '- '+b.title+'。'+b.reason+'。');
     if (y.year===ai?.year) lines.push('',ai.simulated?'### 模拟 AI 回信':'### AI 回信','',...ai.entries.map(e=>'> '+e.text.replace(/[^\p{L}\p{N}\s，。！？、“”‘’：…]/gu,' ').replace(/\s+/g,' ')));

@@ -80,10 +80,25 @@ function buildYear(year, rows, conversations, returns) {
     const group = rows.filter(u=>Math.floor((+u.date.slice(5,7)-1)/3)===i);
     return {name:'Q'+(i+1), count:group.length, topics:leaders(categories(group,'domain')), goals:leaders(categories(group,'purpose'))};
   });
+  // A continuation is any message after the first in the same conversation and year.
+  // It is measurable even when the export has no session or usage-duration data.
+  const depth = {
+    continuations: rows.length - deep.length,
+    multi: deep.filter(chat=>chat.length>1).length,
+    ten: deep.filter(chat=>chat.length>=10).length,
+    returning: deep.filter(chat=>chat[0].date!==chat.at(-1).date).length,
+  };
+  const late = night.reduce((best,u)=>!best || u.localTime.slice(11)>best.localTime.slice(11) ? u : best,null);
+  const fragments = domains.filter(([name])=>name!=='未确定').slice(0,6).map(([name,count])=>{
+    const hits=rows.filter(u=>DOMAIN_LABELS[u.label.domain]===name);
+    return {name,count,days:new Set(hits.map(u=>u.date)).size,first:hits[0].date,last:hits.at(-1).date};
+  });
+  const radar=signals.map(({id,label,count,dateCount})=>({id,label,count,days:dateCount}));
   const start = rows[0], end = rows.at(-1);
   return {
     year, count:rows.length, chats:deep.length, characters:rows.reduce((sum,u)=> sum + Array.from(u.rawText).length,0),
     first:evidence(start), last:evidence(end), start:start.date, end:end.date,
+    depth,fragments,radar,nightDays:new Set(night.map(u=>u.date)).size,late:late && evidence(late),
     days:range.activeDays, streak:range.longestStreak, night:night.length,
     calendar:daily.map(d=>d.count), months:monthly.map(m=>[m.month.slice(5)+' 月',m.count]),
     hours:hours.map(h=>[h.hour+' 时',h.count]), peak:{date:peak, count:onPeak.length, ties:leaders(days).length,

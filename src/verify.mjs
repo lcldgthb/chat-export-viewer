@@ -340,7 +340,7 @@ export function verifyArchive({ source, output, requireAnalysis = false, require
     const byPage = new Map(models.map(model=>[model.page,model]));
     let evidenceChecked = 0;
     for (const y of data.years) {
-      for (const e of [y.first,y.last,y.peak.sample,y.longest.first,y.longest.last,y.revisit?.first,y.revisit?.last]) {
+      for (const e of [y.first,y.last,y.peak.sample,y.late,y.longest.first,y.longest.last,y.revisit?.first,y.revisit?.last]) {
         if (!e) continue;
         const model=byPage.get(e.page);
         const entry=model?.main.find(item=>item.anchor===e.anchor);
