@@ -38,12 +38,20 @@ document.body.insertAdjacentHTML('beforeend',`
     <select aria-label="选择年份" id="year">${data.years.slice().reverse().map(t=>'<option>'+t.year+'</option>').join('')}</select>
     ${button('private','隐私展示','privacy','compact')}${button('info','说明','info','icon')}
     ${button('share','分享','share','compact')}</div></header>
-  <main id="main" tabindex="-1"><article id="page" aria-live="polite"></article></main>
+  <div id="storyProgress" aria-hidden="true"></div>
+  <main id="main" tabindex="-1">
+    <button id="companion" hidden title="点击白龙娘或对话框，换一句讲解">
+      <b>✦ 白龙娘</b><span id="lineCount"></span><span class="change">换一句</span>
+      <span id="speech" aria-live="polite"></span>
+    </button>
+    <article id="page" aria-live="polite"></article>
+  </main>
   <footer><div class="modes" id="themes">${Object.entries(themes).map(([k,v])=>`<button data-theme="${k}" title="${v[0]}" aria-label="${v[0]}"><img src="${art[k]}" alt=""></button>`).join('')}<span id="themeName"></span></div>
   <div id="progress"><button id="chapters" aria-label="章节目录">${icon('list')}<span></span></button><div id="steps"></div></div>
   <div class="nav">${button('previous','上一页','back','icon')}${button('auto','自动播放','play','icon')}${button('next','下一页','next','icon')}</div></footer>
   <dialog id="modal"><form method="dialog"><button aria-label="关闭" class="icon">${icon('close')}</button></form><div id="panel"></div></dialog>`);
 if (!y) {
+  $('storyProgress').hidden=true;
   document.body.dataset.theme=theme; $('art').src=art[theme];
   $('page').innerHTML='<h1>还没有可回顾的年份</h1><p>没有带有效日期的主线用户消息。无有效时间的发言有 '+data.unknownTime+' 条。</p><a href="'+esc(root)+'insights/index.html">查看全量分析</a>';
   document.querySelector('.tools').remove();document.querySelector('footer').remove();return;
@@ -69,7 +77,7 @@ function calendar(){
     const idx=(date-Date.parse(y.start))/86400000;
     const n=y.calendar[idx];
     const alpha=n ? .25+.75*Math.sqrt(n/max) : n===0?.12:.045;
-    grid+=' <i title="'+d+' · '+(n===undefined?'记录区间外':n+' 条')+'" style="opacity:'+alpha+';'+(d.endsWith('01-01')?'grid-row:'+((date.getUTCDay()+6)%7+1):'')+'"></i>';
+    grid+=' <i title="'+d+' · '+(n===undefined?'记录区间外':n+' 条')+'" style="opacity:'+alpha+';--wait:'+Math.floor((date-Date.parse(y.year+'-01-01'))/604800000)*19+'ms;'+(d.endsWith('01-01')?'grid-row:'+((date.getUTCDay()+6)%7+1):'')+'"></i>';
     date.setUTCDate(date.getUTCDate()+1);
   }
   return '<div class="calendar" role="img" aria-label="全年发言日历，亮度表示当天发言量">'+grid+'</div><div class="legend">1 月<span>周一至周日 · 越亮发言越多</span>12 月</div>';
@@ -139,6 +147,69 @@ function schedule(){
   $('auto').innerHTML=icon('pause');$('auto').title='暂停';$('auto').setAttribute('aria-label','暂停');
   timer=setTimeout(()=>{if($('page').querySelector('.quiz:not([hidden])')) reveal('skip');else go(1);},7200);
 }
+// A local, chapter-specific commentary track. Keep private quotes and AI out of it.
+let commentary = [], line = 0;
+function narrate(id) {
+  const panel = $('companion');
+  panel.hidden = !['original','dragon'].includes(theme);
+  if(panel.hidden) return;
+  const average=(y.count/y.days).toFixed(1);
+  const span=y.calendar.length;
+  const peakMonth=Math.max(...y.months.map(m=>m[1]));
+  const topics=y.domains.filter(([k])=>k!=='未确定');
+  const types=y.purposes.filter(([k])=>k!=='未确定');
+  const phrase=y.phrases[0];
+  const activeMonths=y.months.filter(([,n])=>n).length;
+  const activeQuarters=y.periods.filter(p=>p.count);
+  const hours=y.hours.filter(([,n])=>n).length;
+  const weekday=Array(7).fill(0);
+  const start=new Date(y.start+'T00:00Z').getUTCDay();
+  y.calendar.forEach((n,j)=>weekday[(start+j)%7]+=n);
+  const weekdays=weekday.flatMap((n,j)=>n===Math.max(...weekday)?['周'+'日一二三四五六'[j]]:[]);
+  const busiest=weekdays.length<=2 ? weekdays.join('和')+'的发言最多。' : '一周里有 '+weekdays.length+' 天并列第一。';
+  const lines=[
+    ['还记得 '+fmt(y.start)+'，你问了什么吗？','翻到 '+fmt(y.end)+'，我数到了 '+num(y.count)+' 条发言。','有 '+y.days+' 天，我们在对话框里见过面。'],
+    ['这一年的第一页，写在 '+y.first.at.slice(11,16)+'。','从这里翻到最后一条，要走过 '+span+' 个日历日。'],
+    ['在有聊天的日子里，你平均说了 '+average+' 句。','把每条发言摊开，平均有 '+num(Math.round(y.characters/y.count))+' 个字符。'],
+    ['记录覆盖的 '+span+' 天里，你点亮了 '+y.days+' 天。','我把每周的发言加了起来，'+busiest],
+    ['先猜一猜，答案可能和你的作息不一样。','把一天切成 24 格，你在其中 '+hours+' 格留下了记录。'],
+    ['那天的发言占了当年的 '+(100*y.peak.count/y.count).toFixed(1)+'%。','你平均每个活跃日发言 '+average+' 条，再看看这一天。'],
+    ['我们把这段长谈的开头和结尾放在了一起。','这一段就占了当年发言的 '+(100*y.longest.count/y.count).toFixed(1)+'%。'],
+    ['一段旧对话，又等到了你的下一句。',y.revisit?'你在 '+fmt(y.revisit.last.at)+' 把这段话接了下去。':''],
+    ['如果只能选一个，你会把哪类话题放在第一位？','按这份档案的分类，有 '+topics.length+' 个领域留下了足迹。'],
+    ['有些话，每次打字都不觉得自己说过很多遍。',phrase?'约有 '+(100*phrase[1]/y.count).toFixed(1)+'% 的发言带着「'+phrase[0]+'」。':''],
+    ['把话题放到一边，看看你想用对话做什么。','这次我辨认出了 '+types.length+' 种不同的用途。'],
+    ['将年初和年末换成第一句和最后一句，会看到什么？','你的记录散落在 '+activeQuarters.length+' 个季度、'+activeMonths+' 个月里。'],
+    ['最忙的月份，你一共发出了 '+num(peakMonth)+' 条消息。',data.years.length>1?'现在可以把 '+data.years.length+' 年的记录放到一起看了。':'这一年有 '+activeMonths+' 个月留下了发言。'],
+    ['这些是根据你留下的提问颁发的纪念章。','点开任意一枚，看看它是怎么来的。'],
+    ['这一年读完了。下次，你想从哪个问题开始？','带走一张纪念票吧，我把原话留在了这本年鉴里。'],
+  ];
+  commentary=lines[id].filter(Boolean);
+  if(id===13&&!y.badges.length) commentary=['你又一次回到了这里。','把这份记录留给以后的自己吧。'];
+  line=0;
+  showLine();
+}
+function showLine(){
+  const text=$('speech');
+  text.textContent=commentary[line];
+  $('lineCount').textContent=(line+1)+' / '+commentary.length;
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    text.getAnimations().forEach(a=>a.cancel());
+    text.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:300,easing:'ease-out'});
+  }
+}
+function nextLine(){
+  if($('companion').hidden)return;
+  pause();
+  line=(line+1)%commentary.length;
+  showLine();
+}
+$('companion').onclick=nextLine;
+$('main').addEventListener('click',e=>{
+  if(e.target!==$('main'))return;
+  const rect=$('art').getBoundingClientRect();
+  if(e.clientX>=rect.left && e.clientX<=rect.right && e.clientY>=rect.top && e.clientY<=rect.bottom) nextLine();
+});
 function paint() {
   // Fast swipes should never layer a new chapter on an unfinished transition.
   for (const anim of $('page').getAnimations()) anim.cancel();
@@ -167,6 +238,8 @@ function paint() {
   const target=({3:'daily',4:'heatmap',8:'labels',10:'labels',11:'thinking',12:'scope',13:'learning'})[page.id];
   $('page').innerHTML=note+heading+'<h1>'+page.title+'</h1>'+page.body+
     (privateMode&&target?'<a class="more" target="_blank" rel="noopener" href="'+esc(root)+'insights/index.html#'+target+'">查看全量分析 ↗</a>':'');
+  narrate(page.id);
+  $('storyProgress').style.transform='scaleX('+((i+1)/pages.length)+')';
   $('main').scrollTop=0;
   $('chapters').querySelector('span').textContent=String(i+1).padStart(2,'0')+' / '+pages.length;
   $('steps').innerHTML=pages.map((p,j)=>'<button aria-label="'+sections[p.id]+'" data-jump="'+j+'" class="'+(j<=i?'lit':'')+'"></button>').join('');
@@ -174,7 +247,7 @@ function paint() {
   $('scene').innerHTML=theme==='quest'?'<div class="trail">'+pages.map((_,j)=>'<i class="'+(j<=i?'lit':'')+'"></i>').join('')+'</div>':theme==='orbit'?
     '<div class="orbit">'+y.months.map(([k,n],j)=>'<i style="--angle:'+j*30+'deg;--r:'+(4+Math.min(12,Math.sqrt(n)))+'px"></i>').join('')+'</div>':theme==='cinema'?'<div class="beam"></div>':'';
   const illustrated=theme==='original'||theme==='dragon';
-  if(!illustrated) $('scene').insertAdjacentHTML('beforeend',Array.from({length:22},(_,j)=>'<b style="--x:'+((j*37+7)%96)+'%;--y:'+((j*53+9)%97)+'%;--delay:-'+j*1.17+'s"></b>').join(''));
+  if(theme!=='dragon') $('scene').insertAdjacentHTML('beforeend',Array.from({length:22},(_,j)=>'<b style="--x:'+((j*37+7)%96)+'%;--y:'+((j*53+9)%97)+'%;--delay:-'+j*1.17+'s"></b>').join(''));
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     if(!illustrated && (page.id===1 || page.id===7 || page.id===14)) {
       const flight={
@@ -189,7 +262,7 @@ function paint() {
       $('scene').append(jet);
       jet.animate([{opacity:0,transform:'scale(.3)'},{opacity:1,offset:.33},{opacity:0,transform:'translate('+x+','+dy+') rotate('+angle+') scale(1.5)'}],{duration:2700,easing:'ease-out'});
     }
-    const entry={cinema:{clipPath:'inset(48% 0)'},quest:{transform:'translateY(28px)'},orbit:{transform:'translateX(-32px) scale(.94)'}};
+    const entry={original:{transform:'translateY(14px)'},dragon:{transform:'translateX(-18px)'},cinema:{clipPath:'inset(48% 0)'},quest:{transform:'translateY(28px)'},orbit:{transform:'translateX(-32px) scale(.94)'}};
     $('page').animate([{opacity:0,...entry[theme]},{opacity:1,transform:'none',clipPath:'inset(0)'}],{duration:520,easing:'ease-out'});
   }
   schedule();
@@ -245,6 +318,7 @@ $('main').ontouchend=e=>{
 };
 $('info').onclick=()=>{
   modal(`<h2>关于这份年报</h2><p>使用左右方向键或横向轻扫翻页，底部可换主题、跳章节、自动播放。再次按播放键暂停。</p>
+    <p>点击白龙娘或对话框可以换一句讲解，讲解由本地统计和预设文案生成。系统开启减少动态效果时会停用动画。</p>
     <p>「白龙年鉴」使用 ZipZipPipe《AI娘化》中的 GPT 白龙娘立绘（Pixiv 148186519），「白龙来信」为基于其设计的 AI 辅助同人插画。两套主题均为非官方形象。</p>
     <p>按 ${esc(data.timezone)} 的主线可见用户发言统计。共享消息去重，跨年按发言拆分，重访算在返回的年份。</p>
     <p>全量中 ${num(data.dated)} 条有日期，另有 ${data.unknownTime} 条未计入年份。记录截至各年最后一次已知发言，不代表完整使用历史。取并列首位时保留最早记录。高频词与类别是本地估算。</p>

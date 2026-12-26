@@ -26,7 +26,7 @@ try {
   await p.waitForSelector('#page');
   assert.equal(await p.locator('body').getAttribute('data-theme'),'original');
   assert.match(await p.innerText('header'),/虚构/);
-  const snap=async name=>{await p.waitForTimeout(580);await p.screenshot({path:path.join(shots,name+'.png')});};
+  const snap=async name=>{await p.waitForTimeout(1420);await p.screenshot({path:path.join(shots,name+'.png')});};
   const click=async sel=>{
     if(sel==='[data-guess]' || sel==='a.quote') await p.evaluate(()=>Promise.all(document.querySelector('article').getAnimations().map(a=>a.finished)));
     return p.locator(sel).first().click();
@@ -39,6 +39,17 @@ try {
     await (await save).saveAs(file);
     return file;
   };
+  await p.waitForSelector('#companion:visible');
+  const opening=await p.innerText('#speech');
+  await click('#companion');
+  assert.notEqual(await p.innerText('#speech'),opening);
+  await p.mouse.click(955,215);
+  assert.equal(await p.innerText('#lineCount'),'3 / 3');
+  await p.emulateMedia({reducedMotion:'reduce'});
+  await jump(3);
+  assert.equal(await p.evaluate(()=>document.getAnimations().length),0);
+  await p.emulateMedia({reducedMotion:'no-preference'});
+  await jump(0);
   for (const [width,height] of [[1366,820],[390,844],[320,640]]) {
     await p.setViewportSize({width,height});
     for(const theme of ['original','dragon','cinema','quest','orbit']){
@@ -48,6 +59,8 @@ try {
         document.querySelector('footer').getBoundingClientRect().bottom<=innerHeight+1),'navigation '+[width,theme]);
       for(let i=0;i<15;i++){
         await jump(i);
+        assert.equal(await p.isVisible('#companion'),['original','dragon'].includes(theme));
+        if(theme==='original') assert.ok((await p.innerText('#speech')).trim());
         if(i===4||i===8) await click('[data-guess]');
         assert.equal(await p.evaluate(()=>document.body.scrollWidth<=innerWidth && ['main','page'].every(k=>document.getElementById(k).scrollWidth<=document.getElementById(k).clientWidth+1)),true,'overflow '+[width,theme,i]);
         if((width===320 && theme==='original' && i===0) || width>330 && (i===0 || (theme==='dragon' && i===7) || i===({original:3,dragon:8,cinema:7,quest:3,orbit:8})[theme])) await snap(theme+'-'+width+'-'+i);
