@@ -95,11 +95,14 @@ export function verifyArchive({ source, output, requireAnalysis = false, require
   check(vs.excludedInternal?.reasoningRecapAttached === sumExcluded('reasoningRecapAttached'), 'validation.stats.excludedInternal.reasoningRecapAttached 不一致');
 
   // Expected attachment / image counters derived from raw readable user messages.
-  let expectedMetadata = 0, expectedImageParts = 0;
+  let expectedMetadata = 0, expectedImageParts = 0, duplicateMetadata = 0;
   for (const model of models) {
     for (const entry of [...model.main, ...model.branches]) {
       if (entry.message.author?.role !== 'user') continue;
-      expectedMetadata += (entry.message.metadata?.attachments || []).length;
+      const attachments = entry.message.metadata?.attachments || [];
+      expectedMetadata += attachments.length;
+      const ids = attachments.map(a=>String(a?.id || '').replace(/^sediment:\/\//, '').split('#')[0]).filter(Boolean);
+      duplicateMetadata += ids.length - new Set(ids).size;
       for (const p of entry.message.content?.parts || []) {
         if (p && typeof p === 'object' && p.content_type === 'image_asset_pointer' && p.asset_pointer) expectedImageParts++;
       }
@@ -108,7 +111,8 @@ export function verifyArchive({ source, output, requireAnalysis = false, require
   check(vs.attachments?.metadata === expectedMetadata, `validation 附件元数据计数 ${vs.attachments?.metadata} != 源数据 ${expectedMetadata}`);
   check(vs.userImages?.parts === expectedImageParts, `validation 用户图片计数 ${vs.userImages?.parts} != 源数据 ${expectedImageParts}`);
   check((vs.userImages?.rendered || 0) + (vs.userImages?.missing || 0) === vs.userImages?.parts, '用户图片 rendered+missing != parts');
-  check((vs.attachments?.rendered || 0) + (vs.attachments?.missing || 0) === vs.attachments?.metadata, '附件 rendered+missing != metadata');
+  check((vs.attachments?.duplicates ?? 0) === duplicateMetadata, '重复附件统计与源数据不一致');
+  check((vs.attachments?.rendered || 0) + (vs.attachments?.missing || 0) + duplicateMetadata === expectedMetadata, '附件渲染、缺失与重复计数不匹配');
   check((vs.sandboxLinks?.resolved || 0) + (vs.sandboxLinks?.missing || 0) === vs.sandboxLinks?.total, 'sandbox resolved+missing != total');
   check((validation.missingAttachments || []).length === (vs.attachments?.missing || 0) + (vs.userImages?.missing || 0), 'missingAttachments 列表长度与统计不一致');
   check((validation.missingSandboxLinks || []).length === (vs.sandboxLinks?.missing || 0), 'missingSandboxLinks 列表长度与统计不一致');

@@ -29,6 +29,29 @@ function tinyPng() {
   return Buffer.concat([sig, pngChunk('IHDR', ihdr), pngChunk('IDAT', zlib.deflateSync(raw)), pngChunk('IEND', Buffer.alloc(0))]);
 }
 
+test('image-only search, shared image metadata, duplicate and missing references reconcile', () => {
+  const root = tempRoot(), input = join(root, 'source'), out = join(root, 'archive');
+  const id = 'file-demo';
+  const conv = makeConv('mixed', [
+    {key:'u',time:1767225600,contentType:'multimodal_text',
+      parts:[{content_type:'image_asset_pointer',asset_pointer:'sediment://'+id}],
+      metadata:{attachments:[{id},{id},{name:'unknown'}]}},
+    {key:'u2',parent:'u',time:1767225601,contentType:'multimodal_text',
+      parts:[{content_type:'image_asset_pointer',asset_pointer:'sediment://'+id}]},
+    {key:'a',role:'assistant',parent:'u2',time:1767225602,
+      text:'[文件](sandbox:/lost.txt) [再次查看](sandbox:/lost.txt)'},
+  ],'a');
+  writeExport(input, {'conversations.json':[conv],'file-demo.dat':tinyPng(),
+    'conversation_asset_file_names.json':{'file-demo.dat':'sample.png'}});
+  runOk('build-archive.mjs',['--source',input,'--output',out,'--annual']);
+  const {stats,missingSandboxLinks}=JSON.parse(readFileSync(join(out,'validation.json'),'utf8'));
+  assert.equal(stats.attachments.duplicates,1);
+  assert.equal(stats.attachments.rendered,1);
+  assert.equal(stats.attachments.missing,1);
+  assert.equal(missingSandboxLinks.length,2);
+  assert.match(readFileSync(join(out,'search-text.js'),'utf8'),/用户上传的图片：sample\.png/);
+});
+
 function richFixture() {
   const conv = makeConv('../evil', [
     {

@@ -147,7 +147,7 @@ function renderPages({ conversations, inputInfo, sourceDir, outputDir, repoRoot,
     svgDiagrams: 0,
     mathMessages: 0,
     userImages: { parts: 0, rendered: 0, missing: 0 },
-    attachments: { metadata: 0, rendered: 0, copied: 0, missing: 0 },
+    attachments: { metadata: 0, rendered: 0, copied: 0, missing: 0, duplicates: 0 },
     sandboxLinks: { total: 0, resolved: 0, missing: 0 },
     activeBlocked: 0,
     citations: {},
@@ -173,7 +173,7 @@ function renderPages({ conversations, inputInfo, sourceDir, outputDir, repoRoot,
   const componentUsage = {};
   const messagesSearch = [];
   const catalogs = [];
-  const missingKeys = new Set();
+
 
   const formatDateTime = seconds => {
     const ms = parseTimestamp(seconds);
@@ -181,9 +181,7 @@ function renderPages({ conversations, inputInfo, sourceDir, outputDir, repoRoot,
   };
 
   function recordMissingSandbox(conv, node, message, href, label) {
-    const key = `${conv.id}|${node.id}|${href}`;
-    if (missingKeys.has(key)) return;
-    missingKeys.add(key);
+    // Count every rendered placeholder, including repeated links in the same message.
     stats.sandboxLinks.missing++;
     validation.missingSandboxLinks.push({
       conversationId: conv.id,
@@ -195,9 +193,6 @@ function renderPages({ conversations, inputInfo, sourceDir, outputDir, repoRoot,
   }
   function updateMissingAsset(conv, node, message, item, kind) {
     const id = String(item.id || item.asset_pointer || '').slice(0, 300);
-    const key = `${conv.id}|${kind}|${node.id}|${id}`;
-    if (missingKeys.has(key)) return;
-    missingKeys.add(key);
     validation.missingAttachments.push({
       conversationId: conv.id,
       nodeId: node.id,
@@ -320,8 +315,17 @@ function renderPages({ conversations, inputInfo, sourceDir, outputDir, repoRoot,
       for (const att of msg.metadata?.attachments || []) {
         stats.attachments.metadata++;
         const id = String(att?.id || '').replace(/^sediment:\/\//, '').split('#')[0];
-        if (!id || seenAtt.has(id) || renderedImageIds.has(id)) continue;
-        seenAtt.add(id);
+        if (id && seenAtt.has(id)) { stats.attachments.duplicates++; continue; }
+        if (id) seenAtt.add(id);
+        // A pointer already displayed this metadata attachment in the message body.
+        if (renderedImageIds.has(id)) { stats.attachments.rendered++; continue; }
+        if (!id) {
+          stats.attachments.missing++;
+          const name = String(att?.name || att?.originalName || '未知附件').slice(0,160);
+          updateMissingAsset(conv, node, msg, { name }, 'metadata_attachment');
+          chipHTML.push(`<span class="missing-attachment">附件缺少文件标识：${escapeHTML(name)}</span>`);
+          continue;
+        }
         const info = attachments.getInfo(id);
         if (info && isActiveAttachmentType(info.type)) {
           stats.attachments.missing++;
@@ -427,8 +431,10 @@ function renderPages({ conversations, inputInfo, sourceDir, outputDir, repoRoot,
         htmlParts.push(html);
         convUserCount++;
         rawSourceBlocks.push({ role: '用户', nodeId: node.id, text: rawForSource });
-        const text = htmlToText(html);
-        if (text) messagesSearch.push({ c: convIndex, m: entry.anchor, r: 'user', t: text });
+        // Image-only messages have no text nodes. Index the visible image descriptions.
+        const text = htmlToText(html.replace(/<img\b[^>]*\balt="([^"]*)"[^>]*>/gi, ' $1 ')) ||
+          (html.includes('<img ') ? '图片' : '（空消息）');
+        messagesSearch.push({ c: convIndex, m: entry.anchor, r: 'user', t: text });
       } else {
         const res = renderAssistantNode(node, m, entry.anchor, false, null, entry.recap);
         htmlParts.push(res.html);
