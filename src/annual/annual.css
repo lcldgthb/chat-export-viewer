@@ -160,7 +160,7 @@ body[data-theme=original]{color-scheme:light;--bg:#f6f3ff;--ink:#30284d;--gold:#
 [data-theme=original] #scene:after{top:23%;left:59%;font-size:16px}
 [data-theme=original] .year{display:flex;align-items:center;gap:.24em}
 [data-theme=original] .year:after{content:"";height:1px;width:24%;background:linear-gradient(90deg,#b49258,transparent)}
-[data-theme=original] :is(button,select):not(.primary,#next,#chapters,#steps button,[aria-pressed=true]),[data-theme=original] :is(.quote,.letter,.badges details,.words span,.brand em,.notice){background-color:#ffffff9c;border-color:#7968b644}
+[data-theme=original] :is(button,select):not(.primary,#next,#chapters,#steps button,[aria-pressed=true],[data-pick]),[data-theme=original] :is(.quote,.letter,.badges details,.words span,.brand em,.notice){background-color:#ffffff9c;border-color:#7968b644}
 [data-theme=original] button:hover:not(:disabled){box-shadow:0 4px 16px #6a509333}
 [data-theme=original] .primary{box-shadow:0 10px 24px #63409836}
 [data-theme=original] .bar i{background:linear-gradient(90deg,#b6a8ec,var(--gold))}

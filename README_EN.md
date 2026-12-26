@@ -82,7 +82,9 @@ node verify-archive.mjs --source ./export --output ./local-output/my-year --requ
 node analyze-ai.mjs --source ./export --archive ./local-output/my-year --annual-year 2026 --preview
 ```
 
-Use an existing year in the last command. Open `annual/index.html`, choose a year, and swipe or use arrow keys. Up to 15 chapters cover first messages, activity, streaks, revisits, language and annual comparisons. Local timestamps determine calendar years. Undated messages are counted separately. The latest year is compared through its last recorded date.
+Use an existing year in the last command. Open `annual/index.html`, choose a year, and swipe or use arrow keys. Up to 21 chapters cover first messages, activity, streaks, revisits, language and annual comparisons. Local timestamps determine calendar years. Undated messages are counted separately. The latest year is compared through its last recorded date.
+
+Both the offline and optional AI editions include an animated book (500 characters per page), conversation depth rings, a 24-hour clock, interest tiles, a six-axis radar chart and a collection of personal records. Select a tile or radar label to see counts and active days. The chart uses square-root scaling and local phrase matches. These views work without an API or an internet connection.
 
 Keep the source report private. Privacy display only hides text on screen. Use the Share button to export a separate vertical PNG or offline HTML story from selected statistics. Categories and peak hours are opt-in.
 

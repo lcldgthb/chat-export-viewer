@@ -31,7 +31,7 @@ try {
     if(sel==='[data-guess]' || sel==='a.quote') await p.evaluate(()=>Promise.all(document.querySelector('article').getAnimations().map(a=>a.finished)));
     return p.locator(sel).first().click();
   };
-  const jump=i=>p.evaluate(i=>document.querySelector('[data-jump="'+i+'"]').click(),i);
+  const jump=i=>p.evaluate(i=>document.querySelector('#steps [data-id="'+i+'"]').click(),i);
   const download=async (sel,filename)=>{
     const save=p.waitForEvent('download');
     await click(sel);
@@ -54,13 +54,29 @@ try {
     await p.setViewportSize({width,height});
     for(const theme of ['original','dragon','cinema','quest','orbit']){
       await click('[data-theme="'+theme+'"]');
-      assert.equal(await p.locator('#steps button').count(),15);
+      assert.equal(await p.locator('#steps button').count(),21);
       assert.ok(await p.evaluate(()=>document.querySelector('header').getBoundingClientRect().y===0 &&
         document.querySelector('footer').getBoundingClientRect().bottom<=innerHeight+1),'navigation '+[width,theme]);
-      for(let i=0;i<15;i++){
+      for(let i=0;i<21;i++){
         await jump(i);
         assert.equal(await p.isVisible('#companion'),['original','dragon'].includes(theme));
         if(theme==='original') assert.ok((await p.innerText('#speech')).trim());
+        if(i>=15) {
+          assert.equal(await p.locator('.drawing').count(),1);
+          if(i>=18){
+            const buttons=p.locator('.drawing [data-pick]');
+            assert.equal(await buttons.count(),6);
+            const text=await p.innerText('#readout');
+            const initial=await p.locator('[data-pick][aria-pressed=true]').getAttribute('data-pick');
+            await buttons.last().evaluate(b=>b.click());
+            await buttons.first().evaluate(b=>b.click());
+            if(await p.innerText('#readout')===text) await buttons.last().evaluate(b=>b.click());
+            assert.notEqual(await p.innerText('#readout'),text);
+            if(i!==20)assert.equal(await p.innerText('.gemTitle'),await p.innerText('[data-pick][aria-pressed=true] b'));
+            await buttons.nth(Number(initial)).evaluate(b=>b.click());
+          }
+          if(theme==='original' && width!==320) await snap('stage-'+width+'-'+i);
+        }
         if(i===4||i===8) await click('[data-guess]');
         assert.equal(await p.evaluate(()=>document.body.scrollWidth<=innerWidth && ['main','page'].every(k=>document.getElementById(k).scrollWidth<=document.getElementById(k).clientWidth+1)),true,'overflow '+[width,theme,i]);
         if((width===320 && theme==='original' && i===0) || width>330 && (i===0 || (theme==='dragon' && i===7) || i===({original:3,dragon:8,cinema:7,quest:3,orbit:8})[theme])) await snap(theme+'-'+width+'-'+i);
@@ -97,6 +113,9 @@ try {
     console.log('Verified all chapters and themes',width,height);
   }
   await p.setViewportSize({width:1280,height:800});
+  await jump(17);
+  assert.ok(await p.locator('.stageNote .quote').count());
+  await click('#private');assert.equal(await p.locator('.quote').count(),0);await click('#private');
   await jump(7);
   const popup=ctx.waitForEvent('page');
   await click('a.quote');const opened=await popup;
@@ -114,6 +133,7 @@ try {
     await p.waitForSelector('.letter');
     await click('#private');assert.equal(await p.locator('.letter').count(),0);
     await p.goto(pathToFileURL(path.join(base,'ai','index.html')).href);
+    await jump(19);await p.waitForSelector('[data-pick]');
     await jump(13);await p.waitForSelector('.letter');
     assert.match(await p.innerText('#page'),/模拟 AI/);
     await snap('ai-letter');

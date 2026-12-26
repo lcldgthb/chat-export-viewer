@@ -89,8 +89,8 @@ function quiz(label,items,choices,content) {
   return `<div class="quiz"><p>${label}</p>${answers.map(v=>'<button data-guess="'+(correct.includes(v)?1:0)+'">'+esc(v)+'</button>').join('')}<button data-guess="skip">直接揭晓</button></div><div hidden class="answer"><small></small>${content}</div>`;
 }
 function pair(a,b) {return quote(a)+quote(b);}
-function stat(n,unit) {return '<strong class="number">'+num(n)+'</strong> '+unit;}
-const sections=['序幕','第一次相遇','全年发言','活跃日历','生物钟','最忙的一天','长谈纪录','久别重聊','年度兴趣','口头禅','使用方式','提问变化','历年对照','年度身份','纪念海报'];
+function stat(n,unit) {return '<strong class="number" data-roll="'+n+'">'+num(n)+'</strong> '+unit;}
+const sections=['序幕','第一次相遇','全年发言','活跃日历','生物钟','最忙的一天','长谈纪录','久别重聊','年度兴趣','口头禅','使用方式','提问变化','历年对照','年度身份','纪念海报','文字成书','持续对话','凌晨来信','兴趣碎片','提问六维','年度收藏柜'];
 function stories(){
   const list=[];
   const add=(id,title,body)=>list.push({id,title,body});
@@ -105,17 +105,22 @@ function stories(){
     <button class="primary" data-advance>${icon('play')}${action}</button><small class="cutoff">记录截至 ${y.end} · ${esc(data.timezone)}</small>`);
   add(1,gap?'再一次，打开对话':'从一句话开始',`<p>${gap?'档案里最早的发言在 '+first.at.slice(0,10)+'。<br>相隔 '+gap+' 天，来到这一年的第一句。':fmt(y.start)+'，这是档案里最早的一次发言。'}</p>${gap?quote(first):''}${quote(y.first)}`);
   add(2,'把想法写进对话框',`<p>你在 ${stat(y.chats,'段对话')}里<br>发出了 ${stat(y.count,'条消息')}。</p><p>文字共 <b>${num(y.characters)}</b> 个字符。</p><small>按主线发言去重，字符含粘贴内容、代码与空白。</small>`);
+  if(y.characters) add(15,'如果把对话装订成册');
   if(y.days>1) add(3,'点亮了 '+y.days+' 天',calendar()+`<p>最长连续活跃 <b>${y.streak} 天</b>。<br>发言最多的月份是 ${top(y.months).join('、')}。</p>`+detail('查看每月发言数',bars(y.months)));
   if(y.count>1) add(4,'对话有自己的时差',quiz('猜猜看，你最常在几点发言？',y.hours,['8 时','14 时','21 时','1 时'],columns(y.hours)+`<p>发言高峰在 <b>${hours.join('、')}</b>。<br>凌晨 0 至 5 点前，共有 ${y.night} 条发言。</p>`+detail('查看各小时发言数',bars(y.hours))));
+  if(y.nightDays) add(17,'夜深了，对话还亮着');
   const peak=y.peak;
   if(peak.count>1) add(5,fmt(peak.date)+'，格外忙',`<p>这天你发出了 ${stat(peak.count,'条消息')}。<br>${peak.topics.length?'聊得最多的是 '+peak.topics.join('、')+'。':''}</p>${peak.ties>1?'<small>共有 '+peak.ties+' 天并列第一，展示最早的一天。</small>':''}`+quote(peak.sample));
+  if(y.depth.continuations) add(16,'第一句之后');
   const l=y.longest;
   if(l.count>1) add(6,'一次没聊完的长谈',`<p>同一段对话里，你发言 ${stat(l.count,'次')}。<br>${l.days?'首尾相隔 '+l.days+' 天。':'都在同一天。'}${l.ties>1?'共 '+l.ties+' 段并列。':''}</p>`+pair(l.first,l.last));
   if(y.revisit) add(7,'那句话，后来有了下文',`<p>相隔 ${stat(y.revisit.days,'天')}，你又回到同一段对话。</p>`+pair(y.revisit.first,y.revisit.last)+insight('memory'));
   if(topics.length || y.keywords.length) add(8,'你的好奇心去了哪儿',quiz('猜猜最常聊的领域？',y.domains,['编程与工程','写作','生活事务','数学'],bars(y.domains)+
     (privateMode && y.keywords.length?'<p class="words">'+y.keywords.map(([w,n])=>'<span>'+esc(w)+' × '+n+'</span>').join('')+'</p><small>词频按含该词的消息数计算，已过滤部分常用词。</small>':'')+insight('theme')));
+  if(y.fragments.length) add(18,'拼出你的兴趣版图');
   if(y.phrases.length) add(9,'这是你的口头禅吗',`<p>「${top(y.phrases).join('」「')}」出现在 ${y.phrases[0][1]} 条发言里。</p>`+bars(y.phrases)+'<small>仅统计预设中英文表达，每条消息每种表达至多一次。</small>');
   if(top(y.purposes).length) add(10,'这次，想请它帮什么忙',bars(y.purposes)+`<p>在可以归类的发言里，最常见的用途是 <b>${top(y.purposes).join('、')}</b>。</p><small>按本地规则初分，未确定项单列。</small>`);
+  if(y.radar.some(a=>a.count)) add(19,'你的提问六维图');
   if(y.days>1) add(11,'最初的你，后来的你',y.periods.filter(p=>p.count).map(p=>`<div class="period"><b>${p.name}</b><span>${p.topics.join('、')||'未确定'} · ${p.goals.join('、')||'未确定'}</span><small>${p.count} 条</small></div>`).join('')+
     '<small>各季度最常见的领域与用途，右侧为发言总数。提问记录无法证明实际掌握程度。</small>'+detail('提问习惯与次数',bars(y.signals))+
     (privateMode?detail('对照最早与最晚的发言',pair(y.first,y.last)):'')+insight('change'));
@@ -127,6 +132,7 @@ function stories(){
   if(badges.length||model||signal) add(13,badges[0]?.title||'给这一年的你',`<p>${signal?'你有 '+signal[1]+' 次'+signal[0]+'的表达。':'每一次提问，都在时间里留下了痕迹。'}</p>`+
     '<div class="badges">'+badges.map((b,j)=>`<details style="--delay:${j*80}ms"><summary>✦ ${b.title}</summary>${b.reason}</details>`).join('')+'</div>'+
     (model?'<h3>写给你的信</h3>'+insight('letter')+detail('全部 AI 解读',['theme','change','memory'].map(insight).join(''))+'<small>AI 仅看到汇总和选摘，推论可能有误。</small>':'<small>点开徽章可查看依据。称号只描述记录里的行为。</small>'));
+  add(20,'年度收藏柜');
   add(14,end,`<div class="ticket"><small>${ticket}　/　${y.year}</small><p>${num(y.count)} 条消息　${y.days} 个活跃日</p><b>${badges[0]?.title||'属于我的年度故事'}</b></div><button class="primary" data-share>${icon('share')}保存纪念</button> <button data-advance>重新播放</button>`);
   return list;
 }
@@ -145,14 +151,39 @@ function schedule(){
   if(!playing) return;
   if(i===pages.length-1){pause();return;}
   $('auto').innerHTML=icon('pause');$('auto').title='暂停';$('auto').setAttribute('aria-label','暂停');
-  timer=setTimeout(()=>{if($('page').querySelector('.quiz:not([hidden])')) reveal('skip');else go(1);},7200);
+  timer=setTimeout(()=>{if($('page').querySelector('.quiz:not([hidden])')) reveal('skip');else go(1);},stage?9300:7200);
 }
 // A local, chapter-specific commentary track. Keep private quotes and AI out of it.
-let commentary = [], line = 0;
+let commentary = [], line = 0, stage, counterFrame;
+function pick(button) {
+  for(const b of $('page').querySelectorAll('[data-pick]'))b.setAttribute('aria-pressed',b===button);
+  const out=$('readout');
+  const index=Number(button.dataset.pick);
+  out.textContent=stage.hints[index];
+  if(stage.detail) $('page').querySelector('.lead').innerHTML=stage.detail(index);
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    out.getAnimations().forEach(a=>a.cancel());
+    out.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:280});
+  }
+}
+function rollNumbers(){
+  cancelAnimationFrame(counterFrame);
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const nodes=[...$('page').querySelectorAll('[data-roll]')];
+  if(!nodes.length)return;
+  const start=performance.now();
+  function tick(time){
+    const progress=Math.max(0,Math.min(1,(time-start)/1050));
+    for(const el of nodes)el.textContent=num(Math.round(Number(el.dataset.roll)*(1-(1-progress)**4)));
+    if(progress<1)counterFrame=requestAnimationFrame(tick);
+  }
+  tick(start);
+}
 function narrate(id) {
   const panel = $('companion');
   panel.hidden = !['original','dragon'].includes(theme);
   if(panel.hidden) return;
+  if(stage){commentary=stage.lines;line=0;showLine();return;}
   const average=(y.count/y.days).toFixed(1);
   const span=y.calendar.length;
   const peakMonth=Math.max(...y.months.map(m=>m[1]));
@@ -193,8 +224,8 @@ function showLine(){
   const text=$('speech');
   text.textContent=commentary[line];
   $('lineCount').textContent=(line+1)+' / '+commentary.length;
+  text.getAnimations().forEach(a=>a.cancel());
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    text.getAnimations().forEach(a=>a.cancel());
     text.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:300,easing:'ease-out'});
   }
 }
@@ -204,6 +235,7 @@ function nextLine(){
   line=(line+1)%commentary.length;
   showLine();
 }
+$('companion').style.setProperty('--portrait','url('+art.original+')');
 $('companion').onclick=nextLine;
 $('main').addEventListener('click',e=>{
   if(e.target!==$('main'))return;
@@ -212,7 +244,7 @@ $('main').addEventListener('click',e=>{
 });
 function paint() {
   // Fast swipes should never layer a new chapter on an unfinished transition.
-  for (const anim of $('page').getAnimations()) anim.cancel();
+  for (const anim of $('page').getAnimations({subtree:true})) anim.cancel();
   pages=stories();
   i=Math.min(i,pages.length-1);
   const page=pages[i];
@@ -236,18 +268,42 @@ function paint() {
   const note=privateMode?'':'<small class="notice">隐私展示中 · 请用分享按钮导出，勿发送本页文件</small>';
   const heading=page.id===0?'<div class="year">'+y.year+'</div>':'<small class="eyebrow">'+y.year+'　/　'+sections[page.id]+'</small>';
   const target=({3:'daily',4:'heatmap',8:'labels',10:'labels',11:'thinking',12:'scope',13:'learning'})[page.id];
-  $('page').innerHTML=note+heading+'<h1>'+page.title+'</h1>'+page.body+
+  const companion=$('companion');
+  if(companion.parentElement!==$('main')) $('main').prepend(companion);
+  stage=page.id>=15?annualStage(page.id,y,{esc,fmt,num,quote}):null;
+  if(stage){
+    document.body.dataset.stage=String(page.id);
+    $('page').innerHTML=`<div class="storyText">${note}${heading}<h1>${page.title}</h1>
+      <div class="lead">${stage.lead}</div>
+      <div class="stageNote">${stage.note}</div></div>
+      <section class="visual" aria-label="${sections[page.id]}">
+      <div class="drawing">${stage.graphic}</div>
+      ${stage.hints.length?'<div id="readout" aria-live="polite"></div>':''}</section>`;
+    if(stage.hints.length)pick($('page').querySelector('[data-pick="'+stage.initial+'"]'));
+    $('page').querySelector('.storyText').append(companion);
+  } else {
+    delete document.body.dataset.stage;
+    $('page').innerHTML=note+heading+'<h1>'+page.title+'</h1>'+page.body+
     (privateMode&&target?'<a class="more" target="_blank" rel="noopener" href="'+esc(root)+'insights/index.html#'+target+'">查看全量分析 ↗</a>':'');
+  }
   narrate(page.id);
+  rollNumbers();
   $('storyProgress').style.transform='scaleX('+((i+1)/pages.length)+')';
   $('main').scrollTop=0;
+  if(stage) $('companion').title='GPT 白龙娘 · 立绘 ZipZipPipe · 点击换一句';
+  else $('companion').title='点击白龙娘或对话框，换一句讲解';
   $('chapters').querySelector('span').textContent=String(i+1).padStart(2,'0')+' / '+pages.length;
-  $('steps').innerHTML=pages.map((p,j)=>'<button aria-label="'+sections[p.id]+'" data-jump="'+j+'" class="'+(j<=i?'lit':'')+'"></button>').join('');
+  $('steps').innerHTML=pages.map((p,j)=>'<button aria-label="'+sections[p.id]+'" data-id="'+p.id+'" data-jump="'+j+'" class="'+(j<=i?'lit':'')+'"></button>').join('');
   $('previous').disabled=i===0;
   $('scene').innerHTML=theme==='quest'?'<div class="trail">'+pages.map((_,j)=>'<i class="'+(j<=i?'lit':'')+'"></i>').join('')+'</div>':theme==='orbit'?
     '<div class="orbit">'+y.months.map(([k,n],j)=>'<i style="--angle:'+j*30+'deg;--r:'+(4+Math.min(12,Math.sqrt(n)))+'px"></i>').join('')+'</div>':theme==='cinema'?'<div class="beam"></div>':'';
+  if(stage)$('scene').replaceChildren();
+  if(!stage && theme==='original'){
+    $('scene').insertAdjacentHTML('beforeend','<svg class="wind" viewBox="0 0 1440 800" preserveAspectRatio="none">'+
+      [0,1,2].map(j=>'<path style="--j:'+j+'" pathLength="1" d="M-40 '+(520+j*40)+' Q370 '+(920-j*66)+' 830 560 T1490 '+(160+55*j)+'"/>').join('')+'</svg>');
+  }
   const illustrated=theme==='original'||theme==='dragon';
-  if(theme!=='dragon') $('scene').insertAdjacentHTML('beforeend',Array.from({length:22},(_,j)=>'<b style="--x:'+((j*37+7)%96)+'%;--y:'+((j*53+9)%97)+'%;--delay:-'+j*1.17+'s"></b>').join(''));
+  if(stage || theme!=='dragon') $('scene').insertAdjacentHTML('beforeend',Array.from({length:22},(_,j)=>'<b style="--x:'+((j*37+7)%96)+'%;--y:'+((j*53+9)%97)+'%;--delay:-'+j*1.17+'s"></b>').join(''));
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     if(!illustrated && (page.id===1 || page.id===7 || page.id===14)) {
       const flight={
@@ -263,7 +319,7 @@ function paint() {
       jet.animate([{opacity:0,transform:'scale(.3)'},{opacity:1,offset:.33},{opacity:0,transform:'translate('+x+','+dy+') rotate('+angle+') scale(1.5)'}],{duration:2700,easing:'ease-out'});
     }
     const entry={original:{transform:'translateY(14px)'},dragon:{transform:'translateX(-18px)'},cinema:{clipPath:'inset(48% 0)'},quest:{transform:'translateY(28px)'},orbit:{transform:'translateX(-32px) scale(.94)'}};
-    $('page').animate([{opacity:0,...entry[theme]},{opacity:1,transform:'none',clipPath:'inset(0)'}],{duration:520,easing:'ease-out'});
+    if(!stage)$('page').animate([{opacity:0,...entry[theme]},{opacity:1,transform:'none',clipPath:'inset(0)'}],{duration:520,easing:'ease-out'});
   }
   schedule();
 }
@@ -281,7 +337,8 @@ function reveal(answer){
 $('page').onclick=e=>{
   const b=e.target.closest('button');
   if(!b){if(e.target.closest('details,a'))pause();return;}
-  if(b.hasAttribute('data-advance')) go(1);
+  if(b.hasAttribute('data-pick')) {pause();pick(b);}
+  else if(b.hasAttribute('data-advance')) go(1);
   else if(b.hasAttribute('data-share')) share();
   else if(b.dataset.guess) reveal(b.dataset.guess);
 };
@@ -314,11 +371,15 @@ $('main').ontouchend=e=>{
   if(!point)return;
   const x=point.clientX-e.changedTouches[0].clientX,dy=point.clientY-e.changedTouches[0].clientY;
   if(Math.abs(x)>55 && Math.abs(x)>Math.abs(dy)*1.4) go(x>0?1:-1);
+  else if(Math.abs(dy)>70 && Math.abs(dy)>Math.abs(x)*1.5){
+    const el=$('main');
+    if(el.scrollHeight<=el.clientHeight+2) go(dy>0?1:-1);
+  }
   point=null;
 };
 $('info').onclick=()=>{
   modal(`<h2>关于这份年报</h2><p>使用左右方向键或横向轻扫翻页，底部可换主题、跳章节、自动播放。再次按播放键暂停。</p>
-    <p>点击白龙娘或对话框可以换一句讲解，讲解由本地统计和预设文案生成。系统开启减少动态效果时会停用动画。</p>
+    <p>兴趣碎片、提问六维图和年度收藏柜可以点开看细节。整页无需滚动时也可以上下轻扫。点击白龙娘或对话框可以换一句讲解，讲解由本地统计和预设文案生成。系统开启减少动态效果时会停用动画。</p>
     <p>「白龙年鉴」使用 ZipZipPipe《AI娘化》中的 GPT 白龙娘立绘（Pixiv 148186519），「白龙来信」为基于其设计的 AI 辅助同人插画。两套主题均为非官方形象。</p>
     <p>按 ${esc(data.timezone)} 的主线可见用户发言统计。共享消息去重，跨年按发言拆分，重访算在返回的年份。</p>
     <p>全量中 ${num(data.dated)} 条有日期，另有 ${data.unknownTime} 条未计入年份。记录截至各年最后一次已知发言，不代表完整使用历史。取并列首位时保留最早记录。高频词与类别是本地估算。</p>

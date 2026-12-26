@@ -9,7 +9,8 @@ export const fingerprint = data => crypto.createHash('sha256').update(JSON.strin
 
 export function annualFiles(data, {root='../', ai=null, demo=false}={}) {
   const code = ['public.js','reader.js'].map(file=>read(file).replaceAll('\r\n','\n'));
-  const style = read('annual.css').replaceAll('\r\n','\n');
+  code[1] = read('scenes.js').replaceAll('\r\n','\n')+'\n'+code[1];
+  const style = ['annual.css','scenes.css'].map(s=>read(s).replaceAll('\r\n','\n')).join('\n');
   const art = Object.fromEntries(['original','dragon','atlas','journal','cinema','quest','orbit'].map(name=>[name,'data:image/webp;base64,'+read(name+'.webp','base64')]));
   const payload = {data, root, ai, demo, art, fingerprint:fingerprint(data)};
   const json = JSON.stringify(payload).replaceAll('<','\\u003c');
