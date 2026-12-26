@@ -1,6 +1,7 @@
 // Deterministic request plan: batch packing, token estimation, cost estimate, limits and
 // frozen request bodies. No network and no API key are involved here.
 
+import { ANNUAL_VERSION, annualMessages } from './annual.mjs';
 import crypto from 'node:crypto';
 import { AiError } from './errors.mjs';
 import { PROMPT_VERSION, BATCH_SYSTEM_PROMPT, SYNTHESIS_SYSTEM_PROMPT, buildBatchMessages, buildSynthesisMessages } from './prompts.mjs';
@@ -90,6 +91,8 @@ function canonical(value) {
  */
 export function buildPlan({ context, selection, options }) {
   const included = selection.includedMessages;
+  const annual = selection.annual;
+  const promptVersion = annual ? ANNUAL_VERSION : PROMPT_VERSION;
   const errors = [];
   const convCodes = new Map();
   for (const m of included) {
@@ -100,7 +103,7 @@ export function buildPlan({ context, selection, options }) {
 
   const emptyBodyBytes = Buffer.byteLength(makeBatchBody('B01', [], options), 'utf8');
   const available = options.maxInputBytes - emptyBodyBytes;
-  if (available < 64) throw new AiError('--max-input-bytes 太小，无法容纳系统提示和单条消息；请显式调大该限额', 'USAGE');
+  if (!annual && available < 64) throw new AiError('--max-input-bytes 太小，无法容纳系统提示和单条消息；请显式调大该限额', 'USAGE');
   const itemTextLimit = Math.max(8, available - 160);
 
   // Split base fragments into transport parts that can fit a single-item request.
@@ -110,7 +113,8 @@ export function buildPlan({ context, selection, options }) {
     const period = msg.user.date ? (periodMap.get(msg.user.date) || 'unknown') : 'unknown';
     const parts = [];
     for (const f of msg.fragments) {
-      for (const piece of splitTextByJsonBytes(f.text, itemTextLimit)) parts.push(piece);
+      if (annual) parts.push(f.text);
+      else for (const piece of splitTextByJsonBytes(f.text, itemTextLimit)) parts.push(piece);
     }
     queue.push({ ref: msg.ref, conversation, period, parts });
   }
@@ -148,15 +152,18 @@ export function buildPlan({ context, selection, options }) {
     throw new AiError('无法把消息装入请求批次，请检查 --max-input-bytes 限额', 'USAGE');
   };
 
-  for (const entry of queue) {
+  if (annual) {
+    rawBatches.push({batchId:'B01',items:queue.map(({ref,conversation,period,parts})=>({ref,conversation,period,text:parts.join('')}))});
+  } else for (const entry of queue) {
     for (const part of entry.parts) addPart(entry, part);
   }
   closeCurrent();
 
   const pricing = options.pricing || { known: false };
   const batches = rawBatches.map(b => {
-    const messages = buildBatchMessages({ batchId: b.batchId, items: b.items });
-    const body = makeBatchBody(b.batchId, b.items, options);
+    const messages = annual ? annualMessages(b.items,annual.metrics) : buildBatchMessages({ batchId: b.batchId, items: b.items });
+    const body = annual ? JSON.stringify({model:options.model,messages,stream:false,[options.limitField]:options.maxOutputTokens}) : makeBatchBody(b.batchId, b.items, options);
+    if (annual && Buffer.byteLength(body)>options.maxInputBytes) errors.push({code:'annual_bytes', message:'年度请求超过字节上限，请排除部分选摘或调大 --max-input-bytes'});
     const bodyBytes = Buffer.byteLength(body, 'utf8');
     const estInputTokens = estimateMessagesTokens(messages);
     const reservedTokens = estInputTokens + options.maxOutputTokens;
@@ -175,7 +182,7 @@ export function buildPlan({ context, selection, options }) {
   const round1Cost = pricing.known ? batches.reduce((s, b) => s + b.costEstimate.amount, 0) : null;
 
   const synthInputTokens = estimateTokens(SYNTHESIS_SYSTEM_PROMPT) + 320 + included.length * 26 + batches.length * 110;
-  const synthesisReserve = {
+  const synthesisReserve = annual ? {reservedTokens:0, estInputTokens:0, costEstimate:computeCost(0,0,pricing)} : {
     estInputTokens: synthInputTokens,
     maxOutputTokens: options.maxOutputTokens,
     reservedTokens: synthInputTokens + options.maxOutputTokens,
@@ -188,7 +195,7 @@ export function buildPlan({ context, selection, options }) {
   if (pricing.known && options.maxCost != null && round1Cost > options.maxCost + 1e-9) errors.push({ code: 'max_cost_exceeded', message: '批次估算费用超过 --max-cost 上限；请缩小选区或显式调大限额' });
 
   let synthesis = { available: false, reason: null };
-  if (!errors.length) {
+  if (!annual && !errors.length) {
     const remainingRequests = options.maxRequests - round1Requests;
     const remainingTokens = options.maxTotalTokens - round1Tokens;
     const remainingCost = pricing.known && options.maxCost != null ? options.maxCost - round1Cost : null;
@@ -218,7 +225,7 @@ export function buildPlan({ context, selection, options }) {
     maxRequests: options.maxRequests,
     maxInputBytes: options.maxInputBytes,
     maxTotalTokens: options.maxTotalTokens,
-    promptVersion: PROMPT_VERSION,
+    promptVersion,
     timeoutMs: options.timeoutMs || 60000,
     sourceFingerprint: context.sourceFingerprint,
     archiveFingerprint: context.archiveFingerprint,
@@ -241,7 +248,7 @@ export function buildPlan({ context, selection, options }) {
     maxRequests: options.maxRequests,
     maxInputBytes: options.maxInputBytes,
     maxTotalTokens: options.maxTotalTokens,
-    promptVersion: PROMPT_VERSION,
+    promptVersion,
     timeoutMs: options.timeoutMs || 60000,
     timezone: context.timezone,
     sourceFingerprint: context.sourceFingerprint,

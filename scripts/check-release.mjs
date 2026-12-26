@@ -26,7 +26,7 @@ const forbiddenPath = [
   /(^|\/)node_modules\//, /(^|\/)local-output\//, /(^|\/)archive-output\//, /(^|\/)sample-output\//,
   /(^|\/)analysis-output\//, /(^|\/)\.analysis\//, /(^|\/)__pycache__\//, /(^|\/)\.git\//,
   /^conversations\.json$/, /^conversations-\d+\.json$/, /^export_manifest\.json$/,
-  /^insights\//, /(^|\/)insights-ai\//, /(^|\/)\.ai-state\//, /(^|\/)\.[^/]+\.ai-state\//, /^pages\//, /^validation\.json$/, /^verification\.json$/,
+  /^annual\//, /(^|\/)annual-ai\.json$/, /(^|\/)annual\/(summary\.json|report\.md|index\.html)$/, /^insights\//, /(^|\/)insights-ai\//, /(^|\/)\.ai-state\//, /(^|\/)\.[^/]+\.ai-state\//, /^pages\//, /^validation\.json$/, /^verification\.json$/,
   /(^|\/)catalog\.js$/, /(^|\/)search-text\.js$/, /\.log$/, /\.env(\.|$)/,
   /(^|\/)id_rsa/, /(^|\/)id_ed25519/, /\.pem$/, /\.p12$/, /\.pfx$/,
 ];

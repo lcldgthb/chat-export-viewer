@@ -39,5 +39,17 @@ test('launcher: explicit y adds insights, and existing output directories are ne
   assert.equal(readFileSync(join(existing, 'keep.txt'), 'utf8'), 'keep');
   assert.ok(!existsSync(join(existing, 'index.html')));
   assert.ok(existsSync(join(out, 'insights', 'summary.json')));
+  assert.ok(!existsSync(join(out, 'annual')));
   runOk('verify-archive.mjs', ['--source', input, '--output', out, '--require-analysis']);
+});
+
+test('launcher: a includes insights and all annual files offline', () => {
+  const root=tempRoot(), input=join(root,'输入'),out=join(root,'年度 输出');
+  writeExport(input, {'conversations.json':handoffFixture()});
+  const r=runLauncher(`${input}\n${out}\na\n`);
+  assert.equal(r.status,0,r.stderr+r.stdout);
+  assert.match(r.stdout,/年度故事/);
+  for (const name of ['annual/index.html','annual/summary.json','annual/report.md','insights/index.html'])
+    assert.ok(existsSync(join(out,name)));
+  runOk('verify-archive.mjs',['--source',input,'--output',out,'--require-annual']);
 });

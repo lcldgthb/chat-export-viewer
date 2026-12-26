@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { annualSample } from './annual.mjs';
 import { verifyArchive } from '../verify.mjs';
 import { loadExport } from '../input.mjs';
 import { normalize } from '../insights/normalize.mjs';
@@ -132,6 +133,12 @@ export function parseFilters(args) {
     purposes: args.purpose !== undefined ? splitList(args.purpose, '--purpose') : [],
     excludes: args.exclude !== undefined ? splitList(args.exclude, '--exclude') : [],
   };
+  if (args['annual-year'] !== undefined) {
+    const year=args['annual-year'];
+    if(!/^\d{4}$/.test(year)||args.list||hasSelectionFilters(filters))throw new AiError('--annual-year 需要四位年份，仅允许配合 --exclude 选择选摘','USAGE');
+    filters.annualYear=year;
+    filters.from=year+'-01-01'; filters.to=year+'-12-31';
+  }
   if (filters.from && filters.to && filters.from > filters.to) throw new AiError('--from 不能晚于 --to', 'USAGE');
   for (const d of filters.domains) if (!DOMAINS.includes(d)) throw new AiError('--domain 包含未知领域值（允许：' + DOMAINS.join('、') + '）', 'USAGE');
   for (const p of filters.purposes) if (!PURPOSES.includes(p)) throw new AiError('--purpose 包含未知目的值（允许：' + PURPOSES.join('、') + '）', 'USAGE');
@@ -274,7 +281,7 @@ export function selectMessages(context, filters) {
 
   const includedMessages = messages.filter(m => m.status === 'included');
   const excludedMessages = messages.filter(m => m.status === 'excluded');
-  return {
+  const selection = {
     filters,
     matchedBeforeExclude: matched.length,
     userExcluded,
@@ -291,6 +298,7 @@ export function selectMessages(context, filters) {
       userExcluded: userExcluded.length,
     },
   };
+  return filters.annualYear ? annualSample(context,selection) : selection;
 }
 
 export function renderList(context, selection) {

@@ -247,7 +247,7 @@ function tableRows(pairs) {
   return pairs.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('');
 }
 
-export function renderHTML(summary) {
+export function renderHTML(summary, annual=false) {
   const s = summary;
   const q = s.quality;
   const r = s.range;
@@ -282,7 +282,7 @@ export function renderHTML(summary) {
 <div class="wrap">
 <header class="top">
 <div><p class="eyebrow">LocalChatArchive · 本地规则分析 · 规则版本 ${esc(s.ruleVersion)} · 时区 ${esc(s.timezone)}</p><h1>本地分析报告</h1></div>
-<nav><a href="../index.html">← 返回聊天阅读器</a></nav>
+<nav>${annual?'<a href="../annual/index.html">年度故事</a> · ':''}<a href="../index.html">← 返回聊天阅读器</a></nav>
 </header>
 <p class="note">本报告完全在本机离线生成：只读取本次导出中用户可见的主线用户消息，不调用任何模型、在线服务或 API Key。分类与观察均由可复查的规则计算，属于“本地规则初分”，可能有误。</p>
 
@@ -574,9 +574,9 @@ export function renderLabelsCSV(labels) {
   return lines.join('\n') + '\n';
 }
 
-export function renderInsights({ summary, labels }) {
+export function renderInsights({ summary, labels, annual }) {
   return {
-    html: renderHTML(summary),
+    html: renderHTML(summary, !!annual),
     markdown: renderMarkdown(summary),
     dailyCsv: renderDailyCSV(summary),
     labelsCsv: renderLabelsCSV(labels),

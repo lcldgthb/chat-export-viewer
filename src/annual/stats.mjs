@@ -11,7 +11,7 @@ const phrases = [
   ['继续', /继续|接着|\bcontinue\b/i], ['帮我', /帮我|帮忙|\bhelp me\b/i],
   ['请', /请(?!求)|\bplease\b/i], ['怎么', /怎么|如何|\bhow\b/i], ['举个例子', /举.{0,2}例|例如|for example/i],
 ];
-const stop = new Set('怎么 如何 什么 一下 这个 那个 帮我 请问 帮忙 可以 是否 能不能 为什么 需要 现在 一个 问题 我们 你们 你能 然后 这些 他们 里面 这样 进行 解释 继续 谢谢 还有 请帮 我想 我在 不能 应该 具体 以下 这里 上面 使用 已经 开始 下面 给我 根据 还是 能够 通过 如果 请给 帮助 比如 想要 比较 the and this please explain can you what for why how help with could would are about from that make this your give have into'.split(' '));
+const stop = new Set('我的 你的 一遍 这段 点钟 再次 我们 已经 这个 怎么 如何 什么 一下 这个 那个 帮我 请问 帮忙 可以 是否 能不能 为什么 需要 现在 一个 问题 我们 你们 你能 然后 这些 他们 里面 这样 进行 解释 继续 谢谢 还有 请帮 我想 我在 不能 应该 具体 以下 这里 上面 使用 已经 开始 下面 给我 根据 还是 能够 通过 如果 请给 帮助 比如 想要 比较 the and this please explain can you what for why how help with could would are about from that make this your give have into'.split(' '));
 const segmenter = new Intl.Segmenter('zh', {granularity:'word'});
 
 function wordsOf(rows) {

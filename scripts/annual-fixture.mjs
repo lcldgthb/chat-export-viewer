@@ -9,7 +9,7 @@ const prompts = [
  ['第一份工作','怎么准备面试？帮我规划一份求职计划。','请帮我检查实习简历。','给我出一道面试题。'],
 ];
 export function annualFixture() {
-  const chats = prompts.map(([title],i)=>({id:'sample-'+i,title:'虚构示例 · '+title,mapping:{}, current_node:null}));
+  const chats = prompts.map(([title],i)=>({annualDemo:true,id:'sample-'+i,title:'虚构示例 · '+title,mapping:{}, current_node:null}));
   let seq=0;
   function add(i,time,question) {
     const c = chats[i];

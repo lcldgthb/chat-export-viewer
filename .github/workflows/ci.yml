@@ -37,5 +37,7 @@ jobs:
         run: |
           node build-archive.mjs --source ./examples/demo-export --output ./ci-out/full --analysis --timezone Asia/Shanghai
           node verify-archive.mjs --source ./examples/demo-export --output ./ci-out/full --require-analysis
+      - name: Build offline and simulated annual walkthroughs
+        run: npm run demo:annual
       - name: Release hygiene check
         run: npm run check:release

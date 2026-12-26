@@ -25,7 +25,7 @@ export function parseArgs(argv, spec = {}) {
       continue;
     }
     if (!valueFlags.has(key)) {
-      const hint = key === 'ai' ? '（第一版不支持任何 AI 选项，全部功能在本机离线完成）' : '';
+      const hint = key === 'ai' ? '（此入口仅支持离线生成，AI 请另用 analyze-ai.mjs）' : '';
       throw new CliError(`不支持的选项：${name}${hint}`);
     }
     if (val === undefined) {

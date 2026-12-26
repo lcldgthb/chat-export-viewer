@@ -15,7 +15,7 @@ import { buildModels } from './model.mjs';
 import { localDateTime, parseTimestamp } from './time.mjs';
 import { writeInsights } from './insights/index.mjs';
 
-const PACKAGE_VERSION = '1.0.0';
+const PACKAGE_VERSION = '3.0.0';
 
 function copyDirRecursive(src, dest) {
   fs.mkdirSync(dest, { recursive: true });
@@ -569,13 +569,14 @@ export function renderArchivePages(options) {
 
 /** Build into a new staging directory. The source export is always read-only. */
 export function buildArchive(options) {
-  const { conversations, inputInfo, outputDir, repoRoot, analysis, timezone } = options;
+  const { conversations, inputInfo, outputDir, repoRoot, annual = false, timezone } = options;
+  const analysis = options.analysis || annual;
   const here = repoRoot;
   fs.mkdirSync(path.join(outputDir, 'pages'), { recursive: true });
   fs.mkdirSync(path.join(outputDir, 'assets', 'media'), { recursive: true });
   fs.mkdirSync(path.join(outputDir, 'vendor'), { recursive: true });
   const { stats, validation, catalogs, messagesSearch } = renderPages({
-    ...options, copyAssets: true,
+    ...options, analysis, copyAssets: true,
     onPage: (model, html) => fs.writeFileSync(path.join(outputDir, model.page), html),
   });
 
@@ -614,7 +615,7 @@ export function buildArchive(options) {
   let insights = null;
   if (analysis) {
     insights = writeInsights({
-      conversations, timezone, outputDir,
+      conversations, timezone, outputDir, annual,
       duplicateConversations: inputInfo.duplicateConversations || 0,
       inputSyntheticIds: inputInfo.syntheticIds || 0,
     });
@@ -623,6 +624,7 @@ export function buildArchive(options) {
     validation.insights = { enabled: false };
   }
 
+  if (annual) validation.annual = {enabled:true, schemaVersion:1, years:insights.annual.years.map(y=>y.year)};
   // index.html (link to insights only when the report was generated successfully)
   const indexShell = fs.readFileSync(path.join(here, 'index-shell.html'), 'utf8');
   const insightsLink = insights
@@ -630,7 +632,7 @@ export function buildArchive(options) {
     : '';
   const indexHTML = indexShell
     .replace('[[STATS]]', escapeHTML(`${conversations.length} 段对话 · 全文搜索 · 离线可用`))
-    .replace('[[INSIGHTS]]', insightsLink);
+    .replace('[[INSIGHTS]]', (annual?'<a class="insights-link" href="annual/index.html"><strong>我的年度故事</strong><small>年度回顾 · 历年对照 · 分享海报</small></a>':'') + insightsLink);
   fs.writeFileSync(path.join(outputDir, 'index.html'), indexHTML);
 
   // licenses

@@ -1,6 +1,7 @@
 // V2 AI analysis orchestration: list / preview / send / resume.
 // Only the adapter module performs network I/O; list/preview never read API keys.
 
+import { ANNUAL_VERSION, publishAnnual, sanitizeAnnual, validateAnnual } from './annual.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -82,14 +83,22 @@ export function renderPreviewText({ context, selection, plan, options, showComma
     lines.push('没有可发送的脱敏片段（选区为空或全部被排除）；不会生成任何请求。');
     return lines.join('\n') + '\n';
   }
-  if (includedCount(selection) > 0) lines.push(synthesisMetricsLine(selection, context));
+  if (selection.annual) {
+    lines.push('年度 AI ' + selection.annual.year + ' · 仅一轮。排除只改变选摘，统计仍覆盖全年主线用户发言。');
+    lines.push('将发送的全年汇总：'+JSON.stringify(selection.annual.metrics));
+    lines.push('实际选摘 '+selection.messages.length+' 条，脱敏可能遗漏隐私。发送前请逐条核对，v B01 查看完整请求。');
+    if(showCommandsHint)lines.push('输入 x U01 可排除选摘并重新预览，实际编号以列表为准。');
+    if (showCommandsHint) for(const m of selection.messages) lines.push(m.ref+' '+JSON.stringify(m.fragments[0].text));
+  } else if (includedCount(selection) > 0) lines.push(synthesisMetricsLine(selection, context));
   lines.push(`目标：${plan.endpoint}${plan.model === '(未指定)' ? '（尚未指定 --base-url / --model，仅预览）' : ''}`);
   lines.push(`模型：${plan.model}；输出上限字段：${plan.limitField}=${plan.maxOutputTokens}；提示词版本：${plan.promptVersion}；时区：${plan.timezone}`);
   lines.push(`批次：${plan.batches.length} 个（${plan.batches.map(b => `${b.batchId}: ${b.refs.length} 条编号, 估算输入 ${b.estInputTokens} tokens, 请求体 ${b.bodyBytes} bytes`).join('；')}）`);
-  lines.push(`综合轮：${plan.synthesis.available ? '已预留 1 次请求与相应 tokens' : '不可用（' + (plan.synthesis.reason || '预算不足') + '）'}`);
+  if (!selection.annual) lines.push(`综合轮：${plan.synthesis.available ? '已预留 1 次请求与相应 tokens' : '不可用（' + (plan.synthesis.reason || '预算不足') + '）'}`);
   lines.push(`预算：请求 ${plan.round1.requests}${plan.synthesis.available ? '+1' : ''}/${plan.maxRequests}；tokens 预留 ${plan.round1.reservedTokens}${plan.synthesis.available ? '+' + plan.synthesisReserve.reservedTokens : ''}/${plan.maxTotalTokens}；每批完整输入上限 ${plan.maxInputBytes} bytes；每次输出上限 ${plan.maxOutputTokens} tokens`);
   lines.push('token 估算方法：无匹配分词器，按 CJK 每字 1 token、其余每 4 字符 1 token，另加每条消息包装 4 token 与 3 token 基础开销；属于估算，实际可能有 ±30% 以上误差，实际发送以请求数、字节数、输出参数和本地累计预算共同约束。');
-  if (plan.pricing.known) {
+  if (selection.annual && plan.pricing.known) {
+    lines.push('年度请求估算：'+fmtCost(plan.round1.costEstimate)+'（一次请求，重试另计，不代表账单上限）');
+  } else if (plan.pricing.known) {
     lines.push(`费用估算上限：${fmtCost(plan.round1.costEstimate)}（批次）+ ${fmtCost(plan.synthesisReserve.costEstimate)}（综合预留）= ${fmtCost({ amount: plan.round1.costEstimate.amount + plan.synthesisReserve.costEstimate.amount, currency: plan.pricing.currency })}；公式 (输入估算×输入单价 + 最大输出×输出单价)/1000000；不是账单上限。`);
   } else {
     lines.push('费用：费用未知（未提供经核实的输入/输出每百万单价与币种；不显示为 0，不承诺账单上限）。');
@@ -178,6 +187,7 @@ function sanitizeObservation(o, secrets) {
   };
 }
 function sanitizeResult(result, secrets, kind) {
+  if (kind==='annual') return sanitizeAnnual(result,secrets);
   if (kind === 'synthesis') return { observations: result.observations.map(o => sanitizeObservation(o, secrets)) };
   return {
     batchId: result.batchId,
@@ -221,7 +231,7 @@ function validateStoredState(state, plan) {
     const slot = state.batches[b.batchId];
     if (slot.status === 'done') {
       if (!slot.result) throw new StateError('状态文件中已完成的批次缺少结果');
-      const v = validateBatchResult(JSON.stringify(slot.result), { batchId: b.batchId, refs: b.refs });
+      const v = plan.promptVersion===ANNUAL_VERSION ? validateAnnual(JSON.stringify(slot.result),b) : validateBatchResult(JSON.stringify(slot.result), { batchId: b.batchId, refs: b.refs });
       if (!v.ok) throw new StateError('状态文件中的批次结果未通过复核，可能已被篡改');
     }
   }
@@ -264,7 +274,7 @@ async function sendWithRetry({ kind, id, body, reservedTokens, costEstimate, val
       slot.actualTokens = sumKnownActual(slot);
       if (v.ok) {
         rec.outcome = 'ok';
-        slot.status = 'done'; slot.result = sanitizeResult(v.result, secrets, kind); slot.failureReason = null;
+        slot.status = 'done'; slot.result = sanitizeResult(v.result, secrets, plan.promptVersion===ANNUAL_VERSION?'annual':kind); slot.failureReason = null;
         store.save(state);
         return { status: 'done', stop: false };
       }
@@ -314,7 +324,7 @@ async function dispatchPendingBatches(rt) {
     io.write(`[发送] 批次 ${b.batchId}（${b.refs.length} 条编号，预留 ${b.reservedTokens} tokens）...\n`);
     const r = await sendWithRetry({
       kind: 'batch', id: b.batchId, body: b.body, reservedTokens: b.reservedTokens, costEstimate: b.costEstimate ? b.costEstimate.amount : 0,
-      validate: content => validateBatchResult(content, { batchId: b.batchId, refs: b.refs }),
+      validate: content => rt.selection.annual ? validateAnnual(content,b) : validateBatchResult(content, { batchId: b.batchId, refs: b.refs }),
       state, store, plan, adapter, endpoint, apiKey, secrets, sleep, io, shouldStop,
     });
     if (r.status === 'done') { io.write(`[完成] 批次 ${b.batchId} 已通过结构与证据前置校验。\n`); continue; }
@@ -335,6 +345,16 @@ function finalizeIncomplete(rt) {
 async function finishAndPublish(rt) {
   const { plan, state, store, selection, context, outputDir, archiveDir, io, clock, simulated, secrets, adapter, endpoint, apiKey, sleep, shouldStop } = rt;
   if (typeof shouldStop === 'function' && shouldStop()) { finalizeIncomplete(rt); return EXIT.PARTIAL; }
+  if (selection.annual) {
+    if (state.batches.B01.status!=='done') {
+      io.writeErr('年度请求未成功，未重发或生成增强版。请核对服务商记录后再决定是否新建任务。\n');
+      return EXIT.PARTIAL;
+    }
+    publishAnnual(rt);
+    state.published=true; state.status='completed'; store.save(state);
+    io.write('年度 AI 增强版已保存：'+path.join(outputDir,'index.html')+'，另有 annual-ai.json 可在本地年报中载入。\n');
+    return EXIT.OK;
+  }
   if (state.synthesis.status === 'not_started') {
     const doneBatches = plan.batches.filter(b => state.batches[b.batchId].status === 'done');
     if (!doneBatches.length) {
@@ -432,6 +452,7 @@ function runtimeFor({ plan, state, store, selection, context, outputDir, archive
 export async function runSendMode({ source, archive, args, options, output, io, env, deps, collectedSecrets }) {
   const filters = parseFilters(args);
   const paths = resolveAiOutput({ source, archive, output });
+  if (filters.annualYear && path.isAbsolute(path.relative(paths.output,paths.archiveDir))) throw new AiError('年报输出和档案需在同一磁盘以支持原文回链','USAGE');
   const context = loadAiContext({ source: paths.sourceDir, archive: paths.archiveDir });
   const selection = selectMessages(context, filters);
   if (!selection.counts.included) {
@@ -453,6 +474,10 @@ export async function runSendMode({ source, archive, args, options, output, io, 
     const line = await io.readLine(`发送前核对：输入 v <U01|B01> 查看最终待发内容；输入确认短语 "${plan.confirmationPhrase}" 发送；直接回车或输入其他内容取消 > `);
     if (line == null || line === '') break;
     if (line.startsWith('v ')) { io.write(renderPreviewView({ selection, plan, target: line.slice(2) })); continue; }
+    if (selection.annual && line.startsWith('x ')) {
+      const exclude=[...filters.excludes,line.slice(2).trim()].join(',');
+      return runSendMode({source,archive,args:{...args,exclude},options,output,io,env,deps,collectedSecrets});
+    }
     if (line === plan.confirmationPhrase) { confirmed = true; break; }
     break;
   }
@@ -479,7 +504,7 @@ export async function runSendMode({ source, archive, args, options, output, io, 
 }
 
 export async function runResumeMode({ stateDir: stateArg, args, io, env, deps, collectedSecrets }) {
-  const blocked = ['output', 'list', 'preview', 'conversation', 'from', 'to', 'domain', 'purpose', 'exclude', 'all', 'limit-field',
+  const blocked = ['annual-year','output', 'list', 'preview', 'conversation', 'from', 'to', 'domain', 'purpose', 'exclude', 'all', 'limit-field',
     'max-requests', 'max-input-bytes', 'max-output-tokens', 'max-total-tokens', 'price-input', 'price-output', 'currency', 'max-cost', 'timeout-ms']
     .filter(k => args[k] !== undefined);
   if (blocked.length) {
@@ -522,8 +547,9 @@ export async function runResumeMode({ stateDir: stateArg, args, io, env, deps, c
     const filters = parseFilters({
       all: stored.all ? true : undefined,
       conversation: Array.isArray(stored.conversations) && stored.conversations.length ? stored.conversations.join(',') : undefined,
-      from: stored.from || undefined,
-      to: stored.to || undefined,
+      'annual-year': stored.annualYear,
+      from: stored.annualYear ? undefined : stored.from || undefined,
+      to: stored.annualYear ? undefined : stored.to || undefined,
       domain: Array.isArray(stored.domains) && stored.domains.length ? stored.domains.join(',') : undefined,
       purpose: Array.isArray(stored.purposes) && stored.purposes.length ? stored.purposes.join(',') : undefined,
       exclude: Array.isArray(stored.excludes) && stored.excludes.length ? stored.excludes.join(',') : undefined,
@@ -535,6 +561,7 @@ export async function runResumeMode({ stateDir: stateArg, args, io, env, deps, c
       pricing: opt.pricing, maxCost: opt.maxCost,
     };
     const plan = buildPlan({ context, selection, options: planOptions });
+    if (selection.annual && plan.errors.length) throw new StateError('年度计划超出限额');
     if (plan.planHash !== state.planHash || plan.planHash !== state.plan.planHash) throw new StateError('计划哈希与状态不一致，状态可能被篡改或配置已变化');
     if (plan.batches.length !== state.plan.batches.length) throw new StateError('批次数量与状态不一致');
     for (const b of plan.batches) {
@@ -570,6 +597,7 @@ export async function runResumeMode({ stateDir: stateArg, args, io, env, deps, c
     io.write('选区：' + selection.messages.map(m => m.ref).join(', ') + '\n');
     io.write(renderScopeLines(selection).join('\n') + '\n');
     io.write(`已成功批次：${done.join(', ') || '无'}；待发送批次：${pending.join(', ') || '无'}；不重发/待核对：${held.join(', ') || '无'}\n`);
+    if(selection.annual && io.isTTY) io.write('年度请求与选摘：'+plan.batches[0].body+'\n');
     io.write('待发内容查看方式：确认前输入 v B01 或 v U01 可查看最终待发请求体/脱敏文本。\n');
     const remainingReq = Math.max(0, plan.maxRequests - state.ledger.requestsUsed);
     const remainingTok = Math.max(0, plan.maxTotalTokens - (state.ledger.tokensActual + state.ledger.tokensOutstanding));

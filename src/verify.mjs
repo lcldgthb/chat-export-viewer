@@ -11,6 +11,7 @@ import { renderArchivePages } from './archive.mjs';
 import { loadExport } from './input.mjs';
 import { buildModels } from './model.mjs';
 import { isValidTimezone } from './time.mjs';
+import { annualFiles } from './annual/render.mjs';
 import { computeInsights } from './insights/index.mjs';
 import { renderInsights } from './insights/renderReport.mjs';
 
@@ -22,7 +23,7 @@ function stripGenerated(summary) {
   return copy;
 }
 
-export function verifyArchive({ source, output, requireAnalysis = false }) {
+export function verifyArchive({ source, output, requireAnalysis = false, requireAnnual = false }) {
   const errors = [];
   const warnings = [];
   const checks = {};
@@ -252,6 +253,11 @@ export function verifyArchive({ source, output, requireAnalysis = false }) {
   const insightsDir = path.join(output, 'insights');
   const hasInsightsDir = fs.existsSync(insightsDir);
   if (hasInsightsDir) htmlFiles.push('insights/index.html');
+  const annual = validation.annual?.enabled === true;
+  check(annual === fs.existsSync(path.join(output,'annual')), '年度目录与校验记录不匹配');
+  check(!requireAnnual || annual, '缺少 annual/ 年度报告');
+  check(!annual || hasInsightsDir, '年度报告缺少全量分析');
+  if (annual) htmlFiles.push('annual/index.html');
   const externalRefs = [];
   for (const rel of htmlFiles) {
     const full = path.join(output, rel);
@@ -277,6 +283,7 @@ export function verifyArchive({ source, output, requireAnalysis = false }) {
   check(!/\[\[(?:STATS|INSIGHTS)\]\]/.test(indexHtml), 'index.html 残留模板占位符');
   check(indexHtml.includes('id="search-meta"') && indexHtml.includes('id="sidebar-insights"'), 'index.html 侧栏模板未正确替换');
   check(!indexHtml.includes('insights/index.html') || hasInsightsDir, '未启用分析时 index.html 不应包含报告链接');
+  check(indexHtml.includes('href="annual/index.html"') === annual, '年报入口不匹配');
   checks.offline = { externalRefs: externalRefs.length, runtimeHasNetworkApi: false, csp: true };
 
   // ---- 6. insights (optional unless required) ----
@@ -309,13 +316,39 @@ export function verifyArchive({ source, output, requireAnalysis = false }) {
   let recomputed, rendered;
   try {
     recomputed = computeInsights(rawConvs, {
-      timezone: summaryFile.timezone,
+      timezone: summaryFile.timezone, annual,
       duplicateConversations: loaded.info.duplicateConversations,
       inputSyntheticIds: loaded.info.syntheticIds,
     });
     rendered = renderInsights(recomputed);
   } catch (e) { fail(`无法从源数据复算分析结果：${e.message}`); return finish(); }
 
+  if (annual) {
+    const data = recomputed.annual;
+    const demo = rawConvs.length>0 && rawConvs.every(c=>c.annualDemo===true);
+    check(validation.settings?.timezone===data.timezone,'年报与档案时区不一致');
+    check(JSON.stringify(validation.annual.years)===JSON.stringify(data.years.map(y=>y.year)) && validation.annual.schemaVersion===1,'年份清单不一致');
+    check(data.years.reduce((n,y)=>n+y.count,0)+data.unknownTime===recomputed.summary.quality.uniqueUsers,'年度总量不符');
+    for (const [name,expected] of Object.entries(annualFiles(data,{demo}))) {
+      const rel='annual/'+name;
+      check(fs.existsSync(path.join(output,rel)) && readText(rel)===expected,rel+' 缺失或与复算结果不一致');
+    }
+    const byPage = new Map(models.map(model=>[model.page,model]));
+    let evidenceChecked = 0;
+    for (const y of data.years) {
+      for (const e of [y.first,y.last,y.peak.sample,y.longest.first,y.longest.last,y.revisit?.first,y.revisit?.last]) {
+        if (!e) continue;
+        const model=byPage.get(e.page);
+        const entry=model?.main.find(item=>item.anchor===e.anchor);
+        const parts=entry?.message?.content?.parts;
+        const raw=Array.isArray(parts)?parts.filter(s=>typeof s==='string').join('\n'):'';
+        check(entry?.message?.author?.role==='user' && anchorIndex.get(model.id)?.get(e.anchor)===entry.nodeId &&
+          (!e.quote || raw.includes(e.quote)), '年报原话或回链不一致');
+        evidenceChecked++;
+      }
+    }
+    checks.annual = {years:data.years.length, dated:data.dated, evidenceChecked};
+  }
   // summary.json must equal the recomputation (ignoring generatedAt)
   try {
     assert.deepStrictEqual(stripGenerated(summaryFile), recomputed.summary);

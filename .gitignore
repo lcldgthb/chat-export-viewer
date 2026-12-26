@@ -27,6 +27,11 @@ insights-ai/
 *.dat
 !examples/demo-export/*.dat
 /insights/
+annual-ai.json
+/annual/
+**/annual/summary.json
+**/annual/index.html
+**/annual/report.md
 /verification.json
 /validation.json
 /catalog.js

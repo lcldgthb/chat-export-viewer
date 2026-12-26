@@ -75,15 +75,18 @@ async function main() {
     return 1;
   }
   await initPrompter();
-  console.log('LocalChatArchive 第一版启动器（全部在本机离线完成，不需要 API Key）\n');
+  console.log('LocalChatArchive V3 启动器（全部在本机离线完成，不需要 API Key）\n');
   if (!(await ensureDependencies())) return 1;
 
   let source = '';
   for (let i = 0; i < 20; i++) {
-    const input = await ask('1. 请输入已解压的导出目录路径（含 conversations.json 或分片）：\n> ');
+    const input = await ask('1. 请输入已解压的导出目录路径，或输入 demo 试玩三年虚构年报（无需个人数据）：\n> ');
     const cleaned = input.replace(/^["']|["']$/g, '').trim();
     if (!cleaned) { console.log('路径不能为空。'); continue; }
     const resolved = path.resolve(cleaned);
+    if (cleaned.toLowerCase()==='demo') {
+      return spawnSync(process.execPath,[path.join(repoRoot,'scripts/demo-annual.mjs')],{stdio:'inherit'}).status ?? 1;
+    }
     if (!looksLikeExport(resolved)) {
       console.log(`这个目录里没有找到 conversations.json、conversations-*.json 或 export_manifest.json：${resolved}`);
       continue;
@@ -116,14 +119,16 @@ async function main() {
   }
   if (!output) { console.log('未获得有效的输出目录，已退出。'); return 1; }
 
-  const choice = (await ask('3. 是否附加五项本地分析（离线规则，免 Key）？[y/N]（直接回车 = 仅还原聊天）\n> ')).toLowerCase();
-  const analysis = choice === 'y' || choice === 'yes' || choice === '是';
+  const choice = (await ask('3. 选择生成模式（离线免 Key）　回车 = 仅还原聊天　y = 全量分析　a = 全量分析 + 年度故事\n> ')).toLowerCase();
+  const annual = ['a','annual','年度','3'].includes(choice);
+  const analysis = annual || choice === 'y' || choice === 'yes' || choice === '是';
 
   console.log('\n开始生成……');
-  console.log(`  模式：${analysis ? '仅还原聊天 + 五项本地分析' : '仅还原聊天（默认）'}`);
+  console.log(`  模式：${annual ? '聊天档案 + 全量分析 + 年度故事' : analysis ? '仅还原聊天 + 五项本地分析' : '仅还原聊天（默认）'}`);
   console.log(`  时区：${resolveDefaultTimezone()}（统计时使用系统时区；如需指定请运行 build-archive.mjs --timezone）`);
   const args = [path.join(repoRoot, 'build-archive.mjs'), '--source', source, '--output', output];
-  if (analysis) args.push('--analysis');
+  if (annual) args.push('--annual');
+  else if (analysis) args.push('--analysis');
   const r = spawnSync(process.execPath, args, { cwd: repoRoot, stdio: 'inherit' });
   if (r.error || r.status !== 0) {
     console.log('\n生成失败，未发布任何结果。请根据上面的错误提示修正后重试（原始导出未被修改）。');
@@ -132,6 +137,7 @@ async function main() {
   console.log('\n完成！');
   console.log(`离线阅读入口：${path.join(output, 'index.html')}`);
   if (analysis) console.log(`本地分析报告：${path.join(output, 'insights', 'index.html')}`);
+  if (annual) console.log('年度故事：' + path.join(output,'annual','index.html') + '\n可选 AI 增强请另行运行 analyze-ai.mjs --annual-year 年份，详见 README。');
   console.log('用浏览器打开上面的 index.html 即可阅读，无需联网、模型或 API Key。');
   return 0;
 }

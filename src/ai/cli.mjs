@@ -8,7 +8,7 @@ import { createTerminalIO, sanitizeForTerminal } from './terminal.mjs';
 import { runListMode, runPreviewMode, runSendMode, runResumeMode, previewDefaults } from './pipeline.mjs';
 import { DEFAULT_LIMITS } from './plan.mjs';
 
-export const HELP = `LocalChatArchive V2 · AI 深度分析（自备 API Key、自定义 OpenAI 兼容服务）
+export const HELP = `LocalChatArchive V3 · AI 深度分析与年度回信（自备 API Key、自定义 OpenAI 兼容服务）
 
 三种用法（前两种完全离线、不读 Key；只有 --send / --resume --send 会联网）：
   1) 仅还原/本地分析：见 README 的 build-archive.mjs；--analysis 始终离线。
@@ -19,6 +19,8 @@ export const HELP = `LocalChatArchive V2 · AI 深度分析（自备 API Key、�
      node analyze-ai.mjs --source <导出目录> --archive <档案> --send --output <全新结果目录> --conversation <...> --base-url https://gateway.example/v1 --model demo-model
 
 选区（不同条件取交集，同一维度逗号列表取并集；默认空选，只有显式 --all 才选全量）：
+  --annual-year YYYY     从 --annual 档案选择一个年份，预览全年汇总和最多 12 条脱敏选摘，单轮生成 AI 年报。
+                         可用 --exclude 排除选摘（不改变汇总），不与 --all、--list 或其他筛选混用。
   --conversation <列表>  显式写法 code:C1（本地编号）或 id:<会话ID>；无冲突时可简写为 C1 或真实 ID；
                          若本地编号与另一会话真实 ID 重名/大小写冲突，裸写会被拒绝并提示改用显式写法
   --from / --to <日期>   YYYY-MM-DD，按档案时区含首尾；带日期筛选时不包含无有效时间的消息
@@ -125,7 +127,7 @@ export async function runAiCli(argv, deps = {}) {
   try {
     let args;
     try { args = parseArgs(argv, {
-      value: ['source', 'archive', 'output', 'conversation', 'from', 'to', 'domain', 'purpose', 'exclude',
+      value: ['annual-year', 'source', 'archive', 'output', 'conversation', 'from', 'to', 'domain', 'purpose', 'exclude',
         'base-url', 'model', 'limit-field', 'max-requests', 'max-input-bytes', 'max-output-tokens', 'max-total-tokens',
         'price-input', 'price-output', 'currency', 'max-cost', 'timeout-ms', 'resume'],
       boolean: ['list', 'preview', 'send', 'all'],

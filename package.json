@@ -1,6 +1,6 @@
 {
   "name": "local-chat-archive",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "description": "Local-first, offline reader and optional rule-based personal insights for exported ChatGPT conversations.",
   "license": "MIT",
@@ -14,7 +14,9 @@
     "build:archive": "node build-archive.mjs",
     "verify:archive": "node verify-archive.mjs",
     "start": "node launcher.mjs",
+    "test:browser:annual": "node scripts/browser-annual.mjs",
     "test:browser": "node scripts/browser-check.mjs",
+    "demo:annual": "node scripts/demo-annual.mjs",
     "demo:generate": "node scripts/generate-demo-export.mjs",
     "check:release": "node scripts/check-release.mjs",
     "test:ai": "node scripts/ai-e2e.mjs",
