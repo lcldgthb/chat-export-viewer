@@ -10,16 +10,23 @@ V2 adds an **optional AI deep analysis** command (`analyze-ai.mjs`): you configu
 
 [中文 README](README.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Changelog](CHANGELOG.md) · [V1 verification](docs/VERIFICATION.md) · [V2 verification](docs/V2_VERIFICATION.md)
 
-![V1 offline reader using the original fictional demo data](docs/screenshots/reader-desktop.png)
+## V3 · Your year in ChatGPT
+
+![Yearbook with unofficial character art by ZipZipPipe](docs/showcase/v3-cover.webp)
+
+Run `npm run demo:annual` after dependency installation for a fictional three-year walkthrough and a simulated letter. In the launcher, enter `demo` at the first prompt or `a` at the third prompt to include the yearbook with your own archive. The interface is in Chinese.
+
+The five themes include the [original illustration by ZipZipPipe](https://www.pixiv.net/artworks/148186519), a fan illustration set, a cinema, a fantasy expedition and a space journey. See [art credits](THIRD_PARTY_NOTICES.md) and [V3 checks](docs/V3_VERIFICATION.md).
 
 **First run on Windows** — Extract the export and install Node.js as described below. Double-click `start-windows.cmd`, select the extracted folder and a new output directory, then press Enter at the analysis prompt.
 
-## Three ways to use it (V1 offline + optional V2 AI)
+## Usage modes
 
 | Mode | How to enable | API key? | Output |
 |---|---|---|---|
 | **Default: restore chats only** | Just build, or press Enter in the launcher | Not needed; no network | `index.html`, `pages/`, `assets/`, `vendor/`, `catalog.js`, `search-text.js`, `validation.json`, `第三方许可.txt` |
 | **Optional: five local insights** | Add `--analysis` to the build, or answer `y` to question 3 in the launcher | Not needed; no network | Adds `insights/index.html`, `report.md`, `summary.json`, `daily.csv`, `labels.csv` |
+| **Yearbook (V3)** | Use `--annual` | Offline, no key | Includes the reader, local insights and `annual/index.html`, `report.md`, `summary.json` |
 | **Optional: AI deep analysis (V2)** | Separate command `analyze-ai.mjs`: `--list` / `--preview` locally, then `--send` with an interactive confirmation phrase | Your own service-specific key (`LOCALCHAT_API_KEY` + `LOCALCHAT_KEY_FOR`); only sent to your HTTPS endpoint | New output dir with `index.html`, `report.md`, `summary.json`, `coverage.json`, plus sibling private `.ai-state` dir |
 
 - **Reader**: conversation list, full-text search with jump + highlight, table of contents, main line and folded branches, Markdown, syntax highlighting, KaTeX math, tables, images, attachments, citation chips, SVG diagrams and supported local interactive widgets. Missing resources are shown as placeholders.
@@ -67,6 +74,20 @@ Open `local-output/reader/index.html` or `local-output/full/index.html` in a bro
 - `--timezone` accepts IANA names such as `Asia/Shanghai`, `UTC`, `America/New_York`; the default is the system timezone.
 - Launchers: `start-windows.cmd` (double-click) and `./start.sh`. Every launch defaults to reader-only; the choice is not persisted.
 
+## Annual stories
+
+```bash
+node build-archive.mjs --source ./export --output ./local-output/my-year --annual --timezone Asia/Shanghai
+node verify-archive.mjs --source ./export --output ./local-output/my-year --require-annual
+node analyze-ai.mjs --source ./export --archive ./local-output/my-year --annual-year 2026 --preview
+```
+
+Use an existing year in the last command. Open `annual/index.html`, choose a year, and swipe or use arrow keys. Up to 15 chapters cover first messages, activity, streaks, revisits, language and annual comparisons. Local timestamps determine calendar years. Undated messages are counted separately. The latest year is compared through its last recorded date.
+
+Keep the source report private. Privacy display only hides text on screen. Use the Share button to export a separate vertical PNG or offline HTML story from selected statistics. Categories and peak hours are opt-in.
+
+For an optional AI letter, configure a provider as described below. Replace `--preview` with `--send --base-url https://gateway.example/v1 --model your-model --output ./local-output/my-letter` using your actual provider and model. Use a fresh sibling folder on the same drive. Confirm only after reviewing the full-year aggregates and up to 12 redacted excerpts of at most 80 characters each. Exclusions affect excerpts only. Open the new offline report or import its `annual-ai.json` through the original report’s info dialog.
+
 ## Input format
 
 `--source` must be an **extracted** export directory (ZIP is not read directly):
@@ -113,7 +134,8 @@ node analyze-ai.mjs --resume ./local-output/insights-ai/.run-01.ai-state --send
   catalog.js  search-text.js conversation index and searchable text (private data)
   validation.json            counts, missing resources, degradations, errors
   第三方许可.txt              full third-party license texts shipped with the archive
-  insights/                  only with --analysis
+  annual/                    only with --annual (private interactive HTML, Markdown, JSON)
+  insights/                  with --analysis or --annual
     index.html               offline report (SVG charts, no scripts)
     report.md                same-source Markdown report
     summary.json             schemaVersion 1: timezone, stats, quality, labels, observations, evidence

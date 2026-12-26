@@ -2,6 +2,8 @@
 
 把已解压的 ChatGPT 聊天记录变成**可全文搜索的离线网页**。打开 `index.html`，就能从关键词跳回原对话，查看代码、公式、图片和分支。导出包里缺失的资源会在原位置标明。
 
+**V3 新增「我的年度故事」**。用 `npm run demo:annual` 试玩三年的虚构记录，或在启动器第三问输入 `a`，为自己的档案生成离线年鉴和全量分析。[使用指南](#生成年度报告) · [V3 验证记录](docs/V3_VERIFICATION.md)
+
 默认只生成阅读器。想回顾自己的提问和学习习惯，可以加 `--analysis` 生成本地报告，点击证据回到原消息。**这两种用法都无需 API Key、完全离线。**
 
 第二版（V2）新增**可选的 AI 深度分析**：由你自行配置 OpenAI 兼容的 HTTPS 服务地址、模型名称和服务专用 API Key；先在终端本地预览选区、脱敏文本、批次与费用估算，只有输入当次确认短语后才会把明确选中的脱敏片段发给你指定的服务，生成可离线阅读的 AI 报告，并能点回原话。V2 不改变前两种离线用法。
@@ -11,6 +13,30 @@
 [English README](README_EN.md) · [隐私说明](PRIVACY.md) · [安全说明](SECURITY.md) · [第三方声明](THIRD_PARTY_NOTICES.md) · [更新日志](CHANGELOG.md) · [V1 验证记录](docs/VERIFICATION.md) · [V2 验证记录](docs/V2_VERIFICATION.md)
 
 ## 效果展示
+
+### V3 我的年度故事
+
+![白龙年鉴默认封面，非官方 GPT 白龙娘立绘由 ZipZipPipe 创作](docs/showcase/v3-cover.webp)
+
+上一次问完「为什么」，你隔了多久又回来？示例中的两条提问相隔 **1,042 天**。点开其中任意一条，就能回到那次聊天。以下截图均来自虚构数据，原作与同人插画的来源见[素材说明](THIRD_PARTY_NOTICES.md)。
+
+| 白龙来信 · 久别重聊 | 白龙来信 · 年度兴趣 |
+|---|---|
+| ![阅读年鉴](docs/showcase/v3-letter.webp) | ![观星与兴趣分布](docs/showcase/v3-stars.webp) |
+
+| 手机开场 | 活跃日历 | 竖版纪念海报 |
+|---|---|---|
+| ![白龙来信](docs/showcase/v3-mobile.webp) | ![白龙年鉴活跃日历](docs/showcase/v3-calendar.webp) | ![分享海报示例](docs/showcase/v3-poster.webp) |
+
+<details><summary>放映厅、奇幻冒险、数据宇宙与模拟 AI 回信</summary>
+
+| 聊天记录放映厅 | 二次元奇幻冒险 |
+|---|---|
+| ![放映厅](docs/showcase/v3-cinema.webp) | ![奇幻冒险](docs/showcase/v3-quest.webp) |
+| 未来感数据宇宙 | 模拟 AI 回信 |
+| ![宇宙](docs/showcase/v3-orbit.webp) | ![模拟回信](docs/showcase/v3-reply.webp) |
+
+</details>
 
 ### V2 个人分析展示
 
@@ -46,6 +72,7 @@
 |---|---|---|---|
 | **默认：仅还原聊天记录** | 直接构建，或启动器直接回车 | 不需要，不联网 | `index.html`、`pages/`、`assets/`、`vendor/`、`catalog.js`、`search-text.js`、`validation.json`、`第三方许可.txt` |
 | **可选：附加五项本地分析** | 构建时加 `--analysis`，或启动器第 3 问输入 `y` | 不需要，不联网 | 额外生成 `insights/index.html`、`report.md`、`summary.json`、`daily.csv`、`labels.csv` |
+| **年度故事（V3）** | 构建时加 `--annual`，或启动器第 3 问输入 `a` | 离线免 Key，AI 回信另行选择 | 包括阅读器、全量分析和 `annual/` 下的互动网页、Markdown 与 JSON |
 | **可选：AI 深度分析（V2）** | 独立命令 `analyze-ai.mjs`：先 `--list` / `--preview` 本地预览，再 `--send` 在交互式终端输入确认短语 | 需要你自己的服务专用 Key（`LOCALCHAT_API_KEY` + `LOCALCHAT_KEY_FOR`）；仅发送到用户指定的 HTTPS 地址 | 独立结果目录 `index.html`、`report.md`、`summary.json`、`coverage.json`，同级私有状态目录 `.ai-state` |
 
 - **默认阅读器**：对话列表、全文搜索与定位高亮、章节导航、主线与折叠分支、Markdown、代码高亮、KaTeX 公式、表格、图片、附件、引用标记、SVG 图示和已支持的本地交互组件；缺失资源原位显示占位。
@@ -103,6 +130,34 @@ node verify-archive.mjs --source ./examples/demo-export --output ./local-output/
 npm run build:archive -- --source ./examples/demo-export --output ./local-output/reader
 npm run verify:archive -- --source ./examples/demo-export --output ./local-output/reader
 ```
+
+### 生成年度报告
+
+安装依赖后运行 `npm run demo:annual`。终端会显示两个新网页的路径，分别是离线年报和带模拟 AI 回信的年报。每次试玩都会新建目录，使用 2024 至 2026 年的 857 条虚构用户发言，不读取个人档案。
+
+**使用自己的记录**时，把 `./export` 换成解压后的导出目录，并给输出指定一个尚不存在的目录。时区可换成所在地，省略时使用系统时区。
+
+```bash
+node build-archive.mjs --source ./export --output ./local-output/my-year --annual --timezone Asia/Shanghai
+node verify-archive.mjs --source ./export --output ./local-output/my-year --require-annual
+```
+
+用浏览器打开 `local-output/my-year/annual/index.html`。也可从阅读器侧栏或本地分析顶部进入。
+
+- 右上角切换年份。左右方向键、横向轻扫或底部按钮翻页。底部缩略图可随时切换五套主题，目录可以直接跳到感兴趣的章节。
+- 最多 15 个章节。可以猜发言高峰和最常聊的领域，查看活跃日历、最长对话、跨年重聊、口头禅、季度变化、历年对照与徽章依据。数据不足时会省略部分章节。统计按档案时区和去重主线用户消息计算，无日期消息单列。最近一年按最后一条记录的月日对照上一年同期。
+- 「白龙年鉴」采用 [ZipZipPipe《AI娘化》](https://www.pixiv.net/artworks/148186519) 中的非官方 GPT 白龙娘立绘。「白龙来信」采用三幅同人插画。V3 阅读器、本地分析与 AI 分析也在标题区展示原立绘头像。
+- **分享前先预览**。「隐私展示」只影响当前画面。要发给别人，请从「分享」另存 1080 × 1920 PNG 或独立网页。常聊大类与偏好时段默认不勾选。不要直接发送私人年报或文件夹。
+
+**可选的 AI 年度回信**可先在本机预览。将年份改成档案中实际存在的年份。
+
+```bash
+node analyze-ai.mjs --source ./export --archive ./local-output/my-year --annual-year 2026 --preview
+```
+
+仅在希望联网生成回信时，按下方方式三配置自己的服务和专用 Key。把上例中的 `--preview` 换成 `--send --base-url https://gateway.example/v1 --model your-model --output ./local-output/my-letter`，替换示例地址与模型名，使用与档案同一磁盘的独立新目录。先检查汇总、选摘、服务地址和费用估算，再按终端提示确认。
+
+年度模式只做一轮解读，发送该年的发言数、对话数、活跃天数、最长连续天数、领域及用途分布，以及最多 12 条脱敏选摘，每条最多 80 个字符。排除某条选摘不会改变全年汇总。请保留原档案目录。可以打开新目录的 `index.html`，或在原年报「说明」中载入 `annual-ai.json`，在「年度身份」里看回信和引用。失败或取消不影响离线年报。
 
 ### 方式三：AI 深度分析（V2，自备 Key）
 
@@ -176,7 +231,7 @@ node analyze-ai.mjs --source ./examples/demo-export --archive ./local-output/rea
 - Windows：双击 `start-windows.cmd`；
 - Linux / macOS：运行 `./start.sh`。
 
-启动器会依次询问：已解压导出目录 → 全新输出目录 → 是否附加五项本地分析（`[y/N]`，**直接回车 = 仅还原**）。每次启动都默认“仅还原”，不会记住上次的选择；不会修改系统配置、不会常驻后台、不会下载模型。若缺少 npm 依赖，会先说明需要联网并询问是否运行 `npm ci`。
+启动器先询问已解压导出目录和全新输出目录，第三问直接回车仅还原，输入 `y` 加本地分析，输入 `a` 加本地分析和年度故事。第一问输入 `demo` 可直接试玩虚构年报。每次启动都默认“仅还原”，不会记住上次的选择；不会修改系统配置、不会常驻后台、不会下载模型。若缺少 npm 依赖，会先说明需要联网并询问是否运行 `npm ci`。
 
 ## 输入格式
 
@@ -199,7 +254,11 @@ node analyze-ai.mjs --source ./examples/demo-export --archive ./local-output/rea
   catalog.js  search-text.js 对话索引与搜索正文（属于私人数据）
   validation.json            生成数量、缺失资源、降级与错误清单
   第三方许可.txt             随输出分发的第三方许可证全文
-  insights/                  仅启用 --analysis 时存在
+  annual/                    仅启用 --annual 时存在
+    index.html               互动年度故事，含私人数据与离线插画
+    report.md                年度摘要与原话链接
+    summary.json             逐年统计与证据，含短引
+  insights/                  启用 --analysis 或 --annual 时存在
     index.html               离线报告：SVG 图表、说明、原文证据与回链（无脚本）
     report.md                同源 Markdown 报告，适合 Obsidian
     summary.json             版本、时区、统计、质量、分类、观察与证据（schemaVersion: 1）
@@ -295,7 +354,9 @@ V2 AI 分析输出（例如 `local-output/insights-ai/run-01/`，必须为全新
 ## 测试与验证
 
 ```bash
-npm test                  # V1 回归 + V2 AI 选区/适配器/流程/证据/恢复/复验修复测试（共 78 项）
+npm test                  # V1 至 V3 单元与集成回归
+npm run demo:annual       # 生成虚构试玩档案和模拟回信
+npm run test:browser:annual -- ./local-output/annual-demo-XXXXXX  # 换成试玩目录
 npm run test:acceptance   # V1 独立验收 19 项
 npm run test:ai           # V2 独立端到端模拟（假传输，生成带“模拟传输测试报告”标记的报告）
 npm run test:browser -- --reader ./local-output/reader --full ./local-output/full   # 可选的真实浏览器检查（V1）

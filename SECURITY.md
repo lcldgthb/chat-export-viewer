@@ -1,5 +1,13 @@
 # 安全说明
 
+## V3 年度报告
+
+年度网页的内容安全策略通过哈希允许随模板提供的两段脚本，关闭网络连接。档案数据写入单独的 JSON 节点，尖括号起始符转义，展示文本做 HTML 转义。`--require-annual` 会从原始数据重算年报并核对生成物与引用目标。
+
+公开副本由字段清单重新构建，只有离线素材和公开统计。导出的独立 HTML 含内联脚本，不从原档案读取数据。需要纯图片时请选择 PNG。来自他人的 HTML 仍应视为不可信文件。
+
+年度回信沿用发送确认、限额和恢复流程，检查模型返回结构、引用编号和本地证据。导入文件的档案指纹用于检查匹配关系，无法证明作者身份。回信与私人档案应保存在可信目录。
+
 ## 威胁模型
 
 LocalChatArchive 处理的输入是**不可信的导出数据**：聊天正文、标题、会话 ID、附件名、Markdown、SVG、交互组件表达式和附件二进制都可能包含恶意内容。阅读器本身运行在浏览器中，生成的页面需要能在 `file://` 下安全打开。输出目录和原始导出属于用户本机数据，构建过程不得越界读写或破坏已有数据。
@@ -21,7 +29,7 @@ LocalChatArchive 处理的输入是**不可信的导出数据**：聊天正文�
 - 所有来自导出的文本在 HTML、属性、Markdown、SVG 与 JSON 上下文中转义；脚本 payload 以 `application/json` 嵌入并转义 `<`、U+2028、U+2029。
 - 原始 HTML 标签在 Markdown 中作为文本转义显示；`javascript:` 等危险 URL 不会成为 `href`；`resolveLink` 只允许 `http(s):`、`mailto:`、`#` 和受控本地附件。
 - 对话页与首页使用严格 CSP：`default-src 'none'; connect-src 'none'; base-uri 'none'; object-src 'none'`，脚本和样式只允许本地文件。
-- 分析报告页不包含任何 `<script>`，CSP 同样 `connect-src 'none'`。
+- 五项本地分析报告页不包含任何 `<script>`，CSP 同样 `connect-src 'none'`。
 - 交互组件（DIL）不执行聊天里的 JavaScript：使用 Acorn 解析 AST 后由受限解释器求值，禁止访问 `constructor`、`__proto__`、`prototype`、`caller`、`callee` 和未知全局对象，限制循环/调用次数与列表长度；SVG 只允许白名单元素和属性；未知组件显式报错并降级为转义后的 Markdown。
 - 链接跳转（搜索、章节、证据回链）只在本档案页面内部进行，通过 `postMessage` 在首页与 iframe 之间传递锚点并在本地定位高亮。
 
