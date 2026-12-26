@@ -1,6 +1,7 @@
 // One self-contained renderer for offline and AI-enhanced yearbooks.
 // All HTML-producing functions receive only fixed labels and computed values.
-function annualStage(id,y,{esc,fmt,num,quote}) {
+function annualStage(id,y,{esc,fmt,num,quote,stickers}) {
+  const illustration=(key,alt)=>stickers?'<img alt="'+alt+'" class="sticker '+key+'" src="'+stickers[key]+'">':'';
   const sequence=(n,fn)=>Array.from({length:n},(_,j)=>fn(j)).join('');
   const point=(angle,r)=>{
     const a=(angle-90)*Math.PI/180;
@@ -42,17 +43,17 @@ function annualStage(id,y,{esc,fmt,num,quote}) {
     const art=svg('打开的年鉴与书页',`<defs><linearGradient id="vellum"><stop stop-color="#c8aa8a"/><stop offset=".13" stop-color="#fff8de"/><stop offset=".76" stop-color="#fffcf1"/><stop offset="1" stop-color="#efcc96"/></linearGradient></defs>
       ${halo}${side(-1)}${side(1)}<path d="M260 296l17 -9 8 67-12 -8-10 12z" fill="#b94856"/>${star(240,106,38)}${star(199,76,12,1)}${star(277,65,10,3)}`);
     return stage(headline(y.characters,'个字符')+`<p>如果每页排 500 个字符，<br>能装订成 <b>${num(pages)} 页</b>的年鉴。</p>`,
-      '按发言里的文本字符换算，末页不足一页也计入。含粘贴的资料、代码和空白。',art,
+      '按发言里的文本字符换算，末页不足一页也计入。含粘贴的资料、代码和空白。',stickers?svg('读书星环',halo)+illustration('reading','白龙娘翻开年鉴'):art,
       ['如果把你发来的文字都印出来，会有多厚？','平均每个活跃日，你发来了 '+num(Math.round(y.characters/y.days))+' 个字符。']);
   }
   if(id===16){
     const levels=[['聊了不止一次',depth.multi],['跨日继续',depth.returning],['发言至少十次',depth.ten]];
     const art=svg('各类对话占当年对话数的比例',halo+levels.map(([,n],j)=>{
       const circle=`cx="240" cy="210" r="${142-29*j}" fill="none" stroke-width="17"`;
-      return `<circle ${circle} stroke="currentColor" opacity=".1"/><circle ${circle} stroke="${['#9766fa','#27b4ac','#eda944'][j]}" transform="rotate(-90 240 210)" pathLength="100" stroke-dasharray="${100*n/y.chats} 100" class="trace" style="--j:${j}"/>`;
+      return `<circle ${circle} stroke="currentColor" opacity=".1"/><circle ${circle} stroke="${['var(--amethyst)','var(--jade)','var(--amber)'][j]}" transform="rotate(-90 240 210)" pathLength="100" stroke-dasharray="${100*n/y.chats} 100" class="trace" style="--j:${j}"/>`;
     }).join('')+`<text x="240" y="212" class="dialValue">${num(y.chats)}</text><text x="240" y="237" class="dialSmall">段对话</text>`);
     return stage(headline(depth.continuations,'次继续发言')+`<div class="ringKey">${levels.map(([k,n])=>fact(k+' · 段',n)).join('')}</div>`,
-      '每段对话当年的第一条之后再发一条，计一次。圆环按全部对话数计算，三类可以重叠。',art,
+      '每段对话当年的第一条之后再发一条，计一次。圆环按全部对话数计算，三类可以重叠。',art+illustration('chatting','白龙娘和对话气泡'),
       ['有的问题，一句根本讲不完。','有 '+depth.returning+' 段对话，你换了一天又接着聊。']);
   }
   if(id===17){
@@ -60,13 +61,13 @@ function annualStage(id,y,{esc,fmt,num,quote}) {
     const rays=sequence(24,j=>{
       const n=y.hours[j][1],r=69+86*n/max;
       return `<g transform="rotate(${15*j} 240 210)"><title>${j} 时 · ${n} 条</title>
-        <path class="trace" style="--j:${j/3}" d="M240 141V${210-r}" stroke="${j<5?'#ffd586':'#a2a1ff'}" stroke-width="12" stroke-linecap="round" pathLength="100" stroke-dasharray="100" opacity="${n?1:0}"/>
+        <path class="trace" style="--j:${j/3}" d="M240 141V${210-r}" stroke="${j<5?'var(--amber)':'var(--lunar)'}" stroke-width="12" stroke-linecap="round" pathLength="100" stroke-dasharray="100" opacity="${n?1:0}"/>
         <path d="M240 43v7" stroke="currentColor"/></g>`;
     });
-    const art=svg('24 小时发言钟，外圈刻度从午夜开始顺时针排列',halo+rays+`<path fill="#ffe0a3" d="M248 169a43 43 0 1 0 33 60 37 37 0 0 1-33-60"/>${star(264,192,13)}${star(280,177,6,1)}`+
+    const art=svg('24 小时发言钟，外圈刻度从午夜开始顺时针排列',halo+rays+(stickers?'':`<path fill="#ffe0a3" d="M248 169a43 43 0 1 0 33 60 37 37 0 0 1-33-60"/>${star(264,192,13)}${star(280,177,6,1)}`)+
       [0,6,12,18].map(j=>{const [x,y]=point(j*15,194);return `<text class="dialSmall" x="${x}" y="${y+6}">${j} 时</text>`;}).join(''));
     return stage(headline(y.nightDays,'个凌晨')+`<p>零点到清晨五点前，你发来了 <b>${num(y.night)} 条</b>消息。</p>`,
-      '金色刻度对应凌晨，柱长代表该小时发言数。'+quote(y.late),art,
+      '琥珀色对应凌晨，柱长代表该小时发言数。'+quote(y.late),art+illustration('dream','白龙娘抱着月亮入睡'),
       ['哪几个小时，你最常来找我？','最长的那一束，落在你最常发言的时刻。']);
   }
   if(id===18){

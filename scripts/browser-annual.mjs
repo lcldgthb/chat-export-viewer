@@ -48,6 +48,29 @@ try {
   await p.emulateMedia({reducedMotion:'reduce'});
   await jump(3);
   assert.equal(await p.evaluate(()=>document.getAnimations().length),0);
+  // A chart must stay in the original illustration's light theme, even on short screens.
+  for(const [width,height] of [[1366,666],[390,844]]) {
+    await p.setViewportSize({width,height});
+    for(const id of [3,15,16,17,18,19,20]) {
+      await jump(id);
+      const result=await p.evaluate(async()=>{
+        const art=document.querySelector('#art');
+        await art.decode();
+        const rect=art.getBoundingClientRect();
+        const chart=document.querySelector('.drawing')?.getBoundingClientRect();
+        const visible=el=>el.checkVisibility({opacityProperty:true,visibilityProperty:true});
+        // The eyes are near (48%, 15%) of the uncropped original portrait.
+        const x=rect.left+rect.width*.48, y=rect.top+rect.height*.15;
+        return {
+          light:getComputedStyle(document.body).colorScheme==='light' && visible(document.querySelector('#sky')),
+          portrait:art.dataset.image==='original' && visible(art) && rect.width>=Math.min(innerWidth*.18,innerHeight*.32),
+          face:x>0 && x<innerWidth && y>0 && y<innerHeight,
+          clear:!chart || chart.right<x || chart.left>x || chart.bottom<y || chart.top>y
+        };
+      });
+      for(const [key,ok] of Object.entries(result)) assert.ok(ok,'original '+key+' '+[width,height,id]);
+    }
+  }
   await p.emulateMedia({reducedMotion:'no-preference'});
   await jump(0);
   for (const [width,height] of [[1366,820],[390,844],[320,640]]) {

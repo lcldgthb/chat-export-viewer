@@ -43,7 +43,7 @@ test('annual files, evidence, full links, unknowns and tamper checks',()=>{
   }
   assert.match(read('第三方许可.txt'),/ZipZipPipe/);
   const {art}=JSON.parse(read('annual/index.html').match(/id="payload">([\s\S]+?)<\/script>/)[1]);
-  assert.deepEqual(Object.keys(art).sort(),['atlas','cinema','dragon','journal','orbit','original','quest']);
+  assert.deepEqual(Object.keys(art).sort(),['atlas','chatting','cinema','dragon','dream','journal','orbit','original','quest','reading']);
   for(const uri of Object.values(art)) assert.match(uri,/^data:image\/webp;base64,UklGR/);
   const data=JSON.parse(read('annual/summary.json'));
   assert.equal(data.unknownTime,1);

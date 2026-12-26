@@ -235,7 +235,6 @@ function nextLine(){
   line=(line+1)%commentary.length;
   showLine();
 }
-$('companion').style.setProperty('--portrait','url('+art.original+')');
 $('companion').onclick=nextLine;
 $('main').addEventListener('click',e=>{
   if(e.target!==$('main'))return;
@@ -255,8 +254,8 @@ function paint() {
   $('private').title=privateMode?'隐私展示':'退出隐私展示';
   $('private').setAttribute('aria-label',$('private').title);
   $('private').querySelector('span').textContent=privateMode?'隐私展示':'退出展示';
-  const illustration=theme!=='dragon' ? theme : [1,6,7,9,11,13].includes(page.id) ? 'journal' :
-    [2,3,4,5,8,10,12].includes(page.id) ? 'atlas' : 'dragon';
+  const illustration=theme!=='dragon' ? theme : [1,6,7,9,11,13,15,17].includes(page.id) ? 'journal' :
+    [2,3,4,5,8,10,12,16,18,19].includes(page.id) ? 'atlas' : 'dragon';
   if($('art').dataset.image!==illustration) {
     $('art').src=art[illustration];
     $('art').dataset.image=illustration;
@@ -268,9 +267,7 @@ function paint() {
   const note=privateMode?'':'<small class="notice">隐私展示中 · 请用分享按钮导出，勿发送本页文件</small>';
   const heading=page.id===0?'<div class="year">'+y.year+'</div>':'<small class="eyebrow">'+y.year+'　/　'+sections[page.id]+'</small>';
   const target=({3:'daily',4:'heatmap',8:'labels',10:'labels',11:'thinking',12:'scope',13:'learning'})[page.id];
-  const companion=$('companion');
-  if(companion.parentElement!==$('main')) $('main').prepend(companion);
-  stage=page.id>=15?annualStage(page.id,y,{esc,fmt,num,quote}):null;
+  stage=page.id>=15?annualStage(page.id,y,{esc,fmt,num,quote,stickers:['original','dragon'].includes(theme)?art:null}):null;
   if(stage){
     document.body.dataset.stage=String(page.id);
     $('page').innerHTML=`<div class="storyText">${note}${heading}<h1>${page.title}</h1>
@@ -280,7 +277,6 @@ function paint() {
       <div class="drawing">${stage.graphic}</div>
       ${stage.hints.length?'<div id="readout" aria-live="polite"></div>':''}</section>`;
     if(stage.hints.length)pick($('page').querySelector('[data-pick="'+stage.initial+'"]'));
-    $('page').querySelector('.storyText').append(companion);
   } else {
     delete document.body.dataset.stage;
     $('page').innerHTML=note+heading+'<h1>'+page.title+'</h1>'+page.body+
@@ -290,20 +286,19 @@ function paint() {
   rollNumbers();
   $('storyProgress').style.transform='scaleX('+((i+1)/pages.length)+')';
   $('main').scrollTop=0;
-  if(stage) $('companion').title='GPT 白龙娘 · 立绘 ZipZipPipe · 点击换一句';
-  else $('companion').title='点击白龙娘或对话框，换一句讲解';
+  $('companion').title='点击白龙娘或对话框，换一句讲解';
   $('chapters').querySelector('span').textContent=String(i+1).padStart(2,'0')+' / '+pages.length;
   $('steps').innerHTML=pages.map((p,j)=>'<button aria-label="'+sections[p.id]+'" data-id="'+p.id+'" data-jump="'+j+'" class="'+(j<=i?'lit':'')+'"></button>').join('');
   $('previous').disabled=i===0;
   $('scene').innerHTML=theme==='quest'?'<div class="trail">'+pages.map((_,j)=>'<i class="'+(j<=i?'lit':'')+'"></i>').join('')+'</div>':theme==='orbit'?
     '<div class="orbit">'+y.months.map(([k,n],j)=>'<i style="--angle:'+j*30+'deg;--r:'+(4+Math.min(12,Math.sqrt(n)))+'px"></i>').join('')+'</div>':theme==='cinema'?'<div class="beam"></div>':'';
   if(stage)$('scene').replaceChildren();
-  if(!stage && theme==='original'){
+  if(theme==='original'){
     $('scene').insertAdjacentHTML('beforeend','<svg class="wind" viewBox="0 0 1440 800" preserveAspectRatio="none">'+
       [0,1,2].map(j=>'<path style="--j:'+j+'" pathLength="1" d="M-40 '+(520+j*40)+' Q370 '+(920-j*66)+' 830 560 T1490 '+(160+55*j)+'"/>').join('')+'</svg>');
   }
   const illustrated=theme==='original'||theme==='dragon';
-  if(stage || theme!=='dragon') $('scene').insertAdjacentHTML('beforeend',Array.from({length:22},(_,j)=>'<b style="--x:'+((j*37+7)%96)+'%;--y:'+((j*53+9)%97)+'%;--delay:-'+j*1.17+'s"></b>').join(''));
+  if(theme!=='dragon') $('scene').insertAdjacentHTML('beforeend',Array.from({length:22},(_,j)=>'<b style="--x:'+((j*37+7)%96)+'%;--y:'+((j*53+9)%97)+'%;--delay:-'+j*1.17+'s"></b>').join(''));
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     if(!illustrated && (page.id===1 || page.id===7 || page.id===14)) {
       const flight={
