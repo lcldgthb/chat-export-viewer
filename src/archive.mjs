@@ -2,6 +2,7 @@
 // catalog/search indexes, local vendor assets and validation.json.
 
 import fs from 'node:fs';
+import { guide, guideCss, artNotice } from './guide.mjs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import * as marked from 'marked';
@@ -588,7 +589,7 @@ export function buildArchive(options) {
   const highlightCSS = fs.readFileSync(path.join(here, 'node_modules/highlight.js/styles/github.min.css'), 'utf8');
   const additionsCSS = fs.readFileSync(path.join(here, 'style-additions.css'), 'utf8');
   fs.writeFileSync(path.join(outputDir, 'assets', 'chat.css'), highlightCSS + '\n' + baseCSS.trim() + '\n' + additionsCSS);
-  fs.writeFileSync(path.join(outputDir, 'assets', 'app.css'), fs.readFileSync(path.join(here, 'style-app.css'), 'utf8'));
+  fs.writeFileSync(path.join(outputDir, 'assets', 'app.css'), fs.readFileSync(path.join(here, 'style-app.css'), 'utf8') + guideCss);
   fs.writeFileSync(path.join(outputDir, 'assets', 'app.js'), fs.readFileSync(path.join(here, 'archive-app.js'), 'utf8'));
   const markedUMD = fs.readFileSync(path.join(here, 'node_modules/marked/lib/marked.umd.js'), 'utf8').replace(/^\/\/# sourceMappingURL=.*$/gm, '');
   fs.writeFileSync(path.join(outputDir, 'vendor', 'marked.umd.js'), markedUMD);
@@ -619,7 +620,7 @@ export function buildArchive(options) {
       duplicateConversations: inputInfo.duplicateConversations || 0,
       inputSyntheticIds: inputInfo.syntheticIds || 0,
     });
-    validation.insights = { enabled: true, files: ['insights/index.html', 'insights/report.md', 'insights/summary.json', 'insights/daily.csv', 'insights/labels.csv'], schemaVersion: 1 };
+    validation.insights = { enabled: true, guide: true, files: ['insights/index.html', 'insights/report.md', 'insights/summary.json', 'insights/daily.csv', 'insights/labels.csv'], schemaVersion: 1 };
   } else {
     validation.insights = { enabled: false };
   }
@@ -631,6 +632,7 @@ export function buildArchive(options) {
     ? '<a class="insights-link" href="insights/index.html"><strong>本地分析报告</strong><small>五项离线统计与观察 · 免 Key</small></a>'
     : '';
   const indexHTML = indexShell
+    .replace('[[GUIDE]]', guide)
     .replace('[[STATS]]', escapeHTML(`${conversations.length} 段对话 · 全文搜索 · 离线可用`))
     .replace('[[INSIGHTS]]', (annual?'<a class="insights-link" href="annual/index.html"><strong>我的年度故事</strong><small>年度回顾 · 历年对照 · 分享海报</small></a>':'') + insightsLink);
   fs.writeFileSync(path.join(outputDir, 'index.html'), indexHTML);
@@ -644,7 +646,7 @@ export function buildArchive(options) {
     ['KaTeX（MIT）', path.join(katexSrc, 'LICENSE')],
     ['KaTeX 字体（SIL Open Font License 1.1）', path.join(katexSrc, 'fonts', 'OFL.txt')],
   ];
-  const notices = [];
+  const notices = [artNotice];
   for (const [name, file] of licenseFiles) {
     if (!fs.existsSync(file)) throw new Error(`缺少第三方许可证文件：${path.relative(here, file)}`);
     notices.push(name + '\n\n' + fs.readFileSync(file, 'utf8'));

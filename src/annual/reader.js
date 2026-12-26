@@ -3,6 +3,8 @@
 const $ = id=>document.getElementById(id);
 const {data,root,art,demo,fingerprint,ai:initial} = JSON.parse($('payload').textContent);
 const themes={
+  original:['白龙年鉴','翻开年鉴','把这一年珍藏起来','白龙年鉴'],
+  dragon:['白龙来信','打开来信','寄给下一年的你','白龙来信'],
   cinema:['聊天记录放映厅','开始放映','本场放映结束','电影票'],
   quest:['二次元奇幻冒险','启程探险','抵达旅途终点','冒险手记'],
   orbit:['未来感数据宇宙','发射升空','本次航行结束','星际航票'],
@@ -26,11 +28,11 @@ const top=items=>{
 const detail=(text,body)=>body?'<details><summary>'+text+'</summary>'+body+'</details>':'';
 const button=(id,label,svg,cls='')=>`<button id="${id}" class="${cls}" aria-label="${label}" title="${label}">${icon(svg)}<span>${label}</span></button>`;
 const params=new URLSearchParams(location.search);
-let theme=Object.hasOwn(themes,params.get('theme'))?params.get('theme'):'cinema';
+let theme=Object.hasOwn(themes,params.get('theme'))?params.get('theme'):'original';
 let ai=initial, y=data.years.find(v=>v.year===(params.get('year')||ai?.year))||data.years.at(-1);
 let i=0, privateMode=true, playing=false, timer, pages=[];
 document.body.insertAdjacentHTML('beforeend',`
-  <img id="art" alt=""><div id="shade"></div><div id="scene" aria-hidden="true"></div>
+  <div id="sky"></div><img id="art" alt=""><div id="shade"></div><div id="credit"></div><div id="scene" aria-hidden="true"></div>
   <header><div class="brand">${icon('brand')}<b>对话年鉴</b><span>LocalChatArchive</span>${demo?'<em>虚构试玩</em>':''}</div>
     <div class="tools">
     <select aria-label="选择年份" id="year">${data.years.slice().reverse().map(t=>'<option>'+t.year+'</option>').join('')}</select>
@@ -150,7 +152,14 @@ function paint() {
   $('private').title=privateMode?'隐私展示':'退出隐私展示';
   $('private').setAttribute('aria-label',$('private').title);
   $('private').querySelector('span').textContent=privateMode?'隐私展示':'退出展示';
-  if($('art').getAttribute('src')!==art[theme]) $('art').src=art[theme];
+  const illustration=theme!=='dragon' ? theme : [1,6,7,9,11,13].includes(page.id) ? 'journal' :
+    [2,3,4,5,8,10,12].includes(page.id) ? 'atlas' : 'dragon';
+  if($('art').dataset.image!==illustration) {
+    $('art').src=art[illustration];
+    $('art').dataset.image=illustration;
+  }
+  $('credit').textContent=theme==='original'?'GPT 白龙娘  /  立绘 ZipZipPipe':
+    theme==='dragon'?'同人插画  /  角色设计 ZipZipPipe':'';
   for(const b of $('themes').querySelectorAll('button')) b.setAttribute('aria-pressed',b.dataset.theme===theme);
   $('themeName').textContent=themes[theme][0];
   const note=privateMode?'':'<small class="notice">隐私展示中 · 请用分享按钮导出，勿发送本页文件</small>';
@@ -163,10 +172,11 @@ function paint() {
   $('steps').innerHTML=pages.map((p,j)=>'<button aria-label="'+sections[p.id]+'" data-jump="'+j+'" class="'+(j<=i?'lit':'')+'"></button>').join('');
   $('previous').disabled=i===0;
   $('scene').innerHTML=theme==='quest'?'<div class="trail">'+pages.map((_,j)=>'<i class="'+(j<=i?'lit':'')+'"></i>').join('')+'</div>':theme==='orbit'?
-    '<div class="orbit">'+y.months.map(([k,n],j)=>'<i style="--angle:'+j*30+'deg;--r:'+(4+Math.min(12,Math.sqrt(n)))+'px"></i>').join('')+'</div>':'<div class="beam"></div>';
-  $('scene').insertAdjacentHTML('beforeend',Array.from({length:22},(_,j)=>'<b style="--x:'+((j*37+7)%96)+'%;--y:'+((j*53+9)%97)+'%;--delay:-'+j*1.17+'s"></b>').join(''));
+    '<div class="orbit">'+y.months.map(([k,n],j)=>'<i style="--angle:'+j*30+'deg;--r:'+(4+Math.min(12,Math.sqrt(n)))+'px"></i>').join('')+'</div>':theme==='cinema'?'<div class="beam"></div>':'';
+  const illustrated=theme==='original'||theme==='dragon';
+  if(!illustrated) $('scene').insertAdjacentHTML('beforeend',Array.from({length:22},(_,j)=>'<b style="--x:'+((j*37+7)%96)+'%;--y:'+((j*53+9)%97)+'%;--delay:-'+j*1.17+'s"></b>').join(''));
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    if(page.id===1 || page.id===7 || page.id===14) {
+    if(!illustrated && (page.id===1 || page.id===7 || page.id===14)) {
       const flight={
         cinema:['66%','48%','-33vw','-21vh','-32deg'],
         quest:['83%','50%','-16vw','-27vh','-72deg'],
@@ -235,6 +245,7 @@ $('main').ontouchend=e=>{
 };
 $('info').onclick=()=>{
   modal(`<h2>关于这份年报</h2><p>使用左右方向键或横向轻扫翻页，底部可换主题、跳章节、自动播放。再次按播放键暂停。</p>
+    <p>「白龙年鉴」使用 ZipZipPipe《AI娘化》中的 GPT 白龙娘立绘（Pixiv 148186519），「白龙来信」为基于其设计的 AI 辅助同人插画。两套主题均为非官方形象。</p>
     <p>按 ${esc(data.timezone)} 的主线可见用户发言统计。共享消息去重，跨年按发言拆分，重访算在返回的年份。</p>
     <p>全量中 ${num(data.dated)} 条有日期，另有 ${data.unknownTime} 条未计入年份。记录截至各年最后一次已知发言，不代表完整使用历史。取并列首位时保留最早记录。高频词与类别是本地估算。</p>
     <p>本页含私人数据。隐私展示只隐藏屏幕上的原话、关键词和 AI 内容。请用「分享」另存公开副本。</p>
@@ -270,7 +281,15 @@ function publicHtml(card) {
   main{padding:0 8vw;min-height:100svh;display:grid;align-content:center;justify-items:start}h1{font-size:clamp(42px,7vw,102px);margin:20px 0 0;max-width:65vw}p{font-size:clamp(20px,3vw,40px)}
   button{font:inherit;font-size:15px;background:#1118;color:inherit;border:1px solid #fff9;border-radius:30px;padding:12px;margin-right:6px}
   @media(max-width:700px){main{align-content:end;padding-bottom:10vh;box-sizing:border-box}body:before{background:linear-gradient(0deg,#06091b 0%,transparent 95%)}h1{max-width:86vw}}
-  </style></head><body><img alt=""><main><small></small><h1></h1><p></p><div><button>上一页</button><button>下一页</button><button>保存海报</button></div></main>
+  body.original{color:#332650;background:linear-gradient(120deg,#fcfaff,#eceaff)}
+  .original button{background:#684b9e;color:white}
+  .original img{width:min(49vw,90vh);height:auto;left:auto;right:1vw;top:4vh;mix-blend-mode:multiply}
+  .original:before{background:linear-gradient(0deg,#eceaff,transparent 18%)}
+  @media(max-aspect-ratio:1/1),(max-width:700px){
+    .original img{width:min(100vw,72vh);right:50%;transform:translateX(50%);top:2vh}
+    .original:before{background:linear-gradient(0deg,#f5f2ff 33%,transparent 69%)}
+    .original main{align-content:end;padding-bottom:8vh;box-sizing:border-box}}
+  </style></head><body class="${card.theme}"><img alt=""><main><small></small><h1></h1><p></p><div><button>上一页</button><button>下一页</button><button>保存海报</button></div></main>
   <script>${$('public-code').textContent}\npublicStory(${config});<\/script></body></html>`;
 }
 function share() {
@@ -279,7 +298,8 @@ function share() {
     <label><input id="topics" type="checkbox"> 加入常聊大类</label><label><input id="hours" type="checkbox"> 加入偏好时段</label>
     <button class="primary" id="png" disabled>保存竖版 PNG</button><button id="html" disabled>保存动态网页</button>
     <p id="exportNote">分享网页可单独打开，包含预览中的信息。不含原话或 AI 解读。</p></div></div>`);
-  const poster=$('poster'), png=$('png'), html=$('html'), image=$('art');
+  const poster=$('poster'), png=$('png'), html=$('html'), image=new Image();
+  image.src=art[theme];
   let card;
   function preview(){
     if(!$('modal').open || !poster.isConnected)return;
@@ -292,7 +312,7 @@ function share() {
     postcard(card,poster,image); png.disabled=html.disabled=false;
   }
   image.decode().then(preview).catch(()=>{if($('exportNote'))$('exportNote').textContent='场景加载失败，请重新打开。';});
-  $('topics').onchange=$('hours').onchange=()=>image.decode().then(preview);
+  $('topics').onchange=$('hours').onchange=()=>{if(!png.disabled)preview();};
   png.onclick=()=>poster.toBlob(blob=>download(blob,'png'));
   html.onclick=()=>download(new Blob([publicHtml(card)],{type:'text/html;charset=utf-8'}),'html');
 }

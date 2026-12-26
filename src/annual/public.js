@@ -3,13 +3,21 @@ function postcard(card, canvas, image) {
   canvas.width=1080; canvas.height=1920;
   const g=canvas.getContext('2d');
   const palettes={
+    original:['#f2efff','#7046a0','#30254b','白龙年鉴'],
+    dragon:['#111433','#ffda94','#f4eeff','白龙来信'],
     cinema:['#260e12','#ffcf86','#fff5d9','放映厅'],
     quest:['#063437','#ffe597','#efffed','奇幻冒险'],
     orbit:['#0a1033','#a2e6ff','#edf4ff','数据宇宙'],
   };
   const [bg,ink,white,name]=palettes[card.theme];
   g.fillStyle=bg; g.fillRect(0,0,1080,1920);
-  g.drawImage(image,480,0,1056,1024,0,0,1080,1047);
+  if(card.theme==='original') {
+    g.save();
+    g.globalCompositeOperation='multiply';
+    g.drawImage(image,0,0,1080,image.naturalHeight*1080/image.naturalWidth);
+    g.restore();
+    g.fillRect(0,1047,1080,873);
+  } else g.drawImage(image,480,0,1056,1024,0,0,1080,1047);
   const fade=g.createLinearGradient(0,460,0,1047);
   fade.addColorStop(0,bg+'00'); fade.addColorStop(1,bg);
   g.fillStyle=fade; g.fillRect(0,460,1080,587);
@@ -30,6 +38,12 @@ function postcard(card, canvas, image) {
   if(card.hours) text('常在  '+card.hours.join('、')+'  发言',1690,36);
   g.fillStyle=ink;g.fillRect(400,1760,280,2);
   text((card.demo?'虚构示例   ·   ':'')+'LocalChatArchive   /   '+name,1835,33,ink,400);
+  if(credit(card.theme)) text(credit(card.theme),1890,27,white,400);
+}
+
+function credit(theme) {
+  return theme==='original' ? '非官方 GPT 白龙娘 · 立绘 ZipZipPipe' :
+    theme==='dragon' ? 'AI 同人插画 · 角色设计 ZipZipPipe' : '';
 }
 
 // Single-file, offline mini-story. No links back to the private archive.
@@ -46,6 +60,12 @@ function publicStory({card,art}) {
   const [prev,next,save]=document.querySelectorAll('button');
   const image=document.querySelector('img');
   image.src=art;
+  if(credit(card.theme)) {
+    const byline=document.createElement('small');
+    byline.style.cssText='margin-top:24px;font-size:14px';
+    byline.textContent=credit(card.theme);
+    document.querySelector('main').append(byline);
+  }
   let index=0;
   function show(i) {
     index=(i+pages.length)%pages.length;

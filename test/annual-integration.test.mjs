@@ -37,6 +37,14 @@ test('annual files, evidence, full links, unknowns and tamper checks',()=>{
   assert.ok(read('index.html').includes('annual/index.html'));
   assert.ok(read('insights/index.html').includes('../annual/index.html'));
   assert.doesNotMatch(read('insights/index.html'),/<script/i);
+  for(const name of ['index.html','insights/index.html']) {
+    assert.match(read(name),/class="guide"[^>]*ZipZipPipe/);
+    assert.match(read(name),/<img src="data:image\/webp;base64,/);
+  }
+  assert.match(read('第三方许可.txt'),/ZipZipPipe/);
+  const {art}=JSON.parse(read('annual/index.html').match(/id="payload">([\s\S]+?)<\/script>/)[1]);
+  assert.deepEqual(Object.keys(art).sort(),['atlas','cinema','dragon','journal','orbit','original','quest']);
+  for(const uri of Object.values(art)) assert.match(uri,/^data:image\/webp;base64,UklGR/);
   const data=JSON.parse(read('annual/summary.json'));
   assert.equal(data.unknownTime,1);
   assert.equal(data.dated,6);

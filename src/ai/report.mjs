@@ -2,6 +2,7 @@
 // deterministic HTML/Markdown/JSON outputs, self-check and atomic publish.
 
 import fs from 'node:fs';
+import { guide, guideCss } from '../guide.mjs';
 import path from 'node:path';
 import { aggregate } from '../insights/aggregate.mjs';
 import { DOMAINS, PURPOSES, DOMAIN_LABELS, PURPOSE_LABELS } from '../insights/classify.mjs';
@@ -333,11 +334,11 @@ export function renderAiHtml(model) {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' file: data:; font-src 'self' file:; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'">
 <title>AI 个人分析报告 · LocalChatArchive</title>
-<style>${CSS}</style>
+<style>${CSS}${guideCss}</style>
 </head>
 <body><div class="wrap">
-<header>
-<p class="eyebrow">LocalChatArchive V2 · 离线 AI 分析报告 · 提示词版本 ${esc(model.promptVersion)}</p>
+<header>${guide}
+<p class="eyebrow">LocalChatArchive V3 · 离线 AI 分析报告 · 提示词版本 ${esc(model.promptVersion)}</p>
 <h1>AI 个人分析报告</h1>
 <p class="note">模型：${esc(model.model.name)}（${esc(model.model.endpointHost)}${esc(model.model.endpointPath)}） · 生成时间：${esc(model.generatedAt)} · 时区：${esc(model.timezone)} · 范围：${model.partial ? '局部选区报告' : '本次选区'}</p>
 ${banners.join('\n')}

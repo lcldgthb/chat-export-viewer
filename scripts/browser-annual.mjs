@@ -24,6 +24,7 @@ try {
   p.setDefaultTimeout(15000);
   await p.goto(url);
   await p.waitForSelector('#page');
+  assert.equal(await p.locator('body').getAttribute('data-theme'),'original');
   assert.match(await p.innerText('header'),/虚构/);
   const snap=async name=>{await p.waitForTimeout(580);await p.screenshot({path:path.join(shots,name+'.png')});};
   const click=async sel=>{
@@ -40,14 +41,16 @@ try {
   };
   for (const [width,height] of [[1366,820],[390,844],[320,640]]) {
     await p.setViewportSize({width,height});
-    for(const theme of ['cinema','quest','orbit']){
+    for(const theme of ['original','dragon','cinema','quest','orbit']){
       await click('[data-theme="'+theme+'"]');
       assert.equal(await p.locator('#steps button').count(),15);
+      assert.ok(await p.evaluate(()=>document.querySelector('header').getBoundingClientRect().y===0 &&
+        document.querySelector('footer').getBoundingClientRect().bottom<=innerHeight+1),'navigation '+[width,theme]);
       for(let i=0;i<15;i++){
         await jump(i);
         if(i===4||i===8) await click('[data-guess]');
         assert.equal(await p.evaluate(()=>document.body.scrollWidth<=innerWidth && ['main','page'].every(k=>document.getElementById(k).scrollWidth<=document.getElementById(k).clientWidth+1)),true,'overflow '+[width,theme,i]);
-        if(width>330 && (i===0 || i===({cinema:7,quest:3,orbit:8})[theme])) await snap(theme+'-'+width+'-'+i);
+        if((width===320 && theme==='original' && i===0) || width>330 && (i===0 || (theme==='dragon' && i===7) || i===({original:3,dragon:8,cinema:7,quest:3,orbit:8})[theme])) await snap(theme+'-'+width+'-'+i);
       }
       await jump(0);
       if(width===1366) {
@@ -64,6 +67,13 @@ try {
         await shared.goto(pathToFileURL(file).href);
         await shared.locator('button').nth(1).click();
         assert.match(await shared.innerText('h1'),/346/);
+        assert.ok(await shared.locator('img').evaluate(i=>i.complete && i.naturalWidth>0));
+        if(theme==='original' || theme==='dragon') {
+          assert.match(await shared.innerText('body'),/ZipZipPipe/);
+          await shared.setViewportSize({width:390,height:844});
+          await shared.waitForTimeout(650);
+          await shared.screenshot({path:path.join(shots,theme+'-share.png')});
+        }
         await shared.close();
         await click('#topics');await click('#hours');
         const opt=fs.readFileSync(await download('#html','choices.html'),'utf8');

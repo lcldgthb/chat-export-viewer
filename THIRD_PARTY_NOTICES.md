@@ -2,6 +2,13 @@
 
 LocalChatArchive 的原创代码与文档以 MIT License 发布（见 `LICENSE`）。下列第三方组件随仓库或生成的离线档案一起分发，各自保留原许可证与版权声明。本项目与 OpenAI、ChatGPT、KaTeX、highlight.js、marked、Acorn、Intelligent UI 等项目的作者均无隶属或背书关系；产品名称仅用于说明数据来源与兼容性。
 
+## V3 年鉴与 GPT 白龙娘
+
+- 非官方 GPT 白龙娘的角色设计与原立绘署名 **ZipZipPipe**。原作见 [《AI娘化》第四张](https://www.pixiv.net/artworks/148186519)。[上游图录](https://github.com/shuaizenge/ai-girls/blob/main/catalog.json) 说明了图片来源，[AI Girls Atlas 素材清单](https://github.com/HABAI182/ai-girls-atlas/blob/main/THIRD_PARTY_NOTICES.md) 记录了文件和校验值。
+- 使用的[原图存档](https://github.com/HABAI182/ai-girls-atlas/blob/main/assets/zipzippipe/gpt/normal-zipzippipe-pixiv-148186519-p03.jpg) 为 3072 × 5504 的 JPEG，SHA-256 为 `c47948cd25efcf7ad4a5179288c8452445d57d6dfc379fb27ab6e809a6970157`。`src/annual/original.webp` 和 `guide.webp` 只做了等比缩放和 WebP 编码，页面用 CSS 控制头像和构图。
+- 上游将[作者说明](https://www.bilibili.com/video/BV1bARXBYEZz/)记为开放分享与再创作。未独立核实统一标准许可证或完整商用范围。角色与立绘保留原作者的使用条件，项目代码的 MIT 许可不涵盖这些素材。
+- 「白龙来信」的递信、观星和读书插画（`dragon.webp`、`atlas.webp`、`journal.webp`）由本项目使用图像生成工具参照角色设定制作，属非官方同人作品。放映厅、奇幻冒险、数据宇宙三套场景同样使用图像生成工具为本项目制作。没有引入其他项目的模型、代码、音乐或在线视频。
+
 ## 运行依赖（npm）
 
 | 组件 | 版本 | 许可证 | 来源 | 用途 |

@@ -1,6 +1,7 @@
 // Deterministic report renderer: one summary object → HTML, Markdown, daily.csv, labels.csv.
 // No timestamps are generated here so verify-archive can recompute byte-identical outputs.
 
+import { guide, guideCss } from '../guide.mjs';
 import { escapeHTML } from '../../dil-render.mjs';
 import { DOMAINS, PURPOSES, DOMAIN_LABELS, PURPOSE_LABELS } from './classify.mjs';
 import { SIGNAL_GROUPS } from './observe.mjs';
@@ -247,7 +248,7 @@ function tableRows(pairs) {
   return pairs.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('');
 }
 
-export function renderHTML(summary, annual=false) {
+export function renderHTML(summary, annual=false, showGuide=false) {
   const s = summary;
   const q = s.quality;
   const r = s.range;
@@ -276,12 +277,12 @@ export function renderHTML(summary, annual=false) {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' file: data:; font-src 'self' file:; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'">
 <title>本地分析报告 · LocalChatArchive</title>
-<style>${REPORT_CSS}</style>
+<style>${REPORT_CSS}${showGuide ? guideCss : ''}</style>
 </head>
 <body>
 <div class="wrap">
 <header class="top">
-<div><p class="eyebrow">LocalChatArchive · 本地规则分析 · 规则版本 ${esc(s.ruleVersion)} · 时区 ${esc(s.timezone)}</p><h1>本地分析报告</h1></div>
+<div>${showGuide ? guide : ''}<p class="eyebrow">LocalChatArchive · 本地规则分析 · 规则版本 ${esc(s.ruleVersion)} · 时区 ${esc(s.timezone)}</p><h1>本地分析报告</h1></div>
 <nav>${annual?'<a href="../annual/index.html">年度故事</a> · ':''}<a href="../index.html">← 返回聊天阅读器</a></nav>
 </header>
 <p class="note">本报告完全在本机离线生成：只读取本次导出中用户可见的主线用户消息，不调用任何模型、在线服务或 API Key。分类与观察均由可复查的规则计算，属于“本地规则初分”，可能有误。</p>
@@ -574,9 +575,9 @@ export function renderLabelsCSV(labels) {
   return lines.join('\n') + '\n';
 }
 
-export function renderInsights({ summary, labels, annual }) {
+export function renderInsights({ summary, labels, annual, guide: showGuide }) {
   return {
-    html: renderHTML(summary, !!annual),
+    html: renderHTML(summary, !!annual, showGuide),
     markdown: renderMarkdown(summary),
     dailyCsv: renderDailyCSV(summary),
     labelsCsv: renderLabelsCSV(labels),

@@ -57,7 +57,7 @@ export function computeInsights(conversations, options = {}) {
 export function writeInsights({ conversations, timezone, outputDir, annual = false, duplicateConversations = 0, inputSyntheticIds = 0 }) {
   const result = computeInsights(conversations, { timezone, annual, duplicateConversations, inputSyntheticIds });
   const { summary, labels } = result;
-  const rendered = renderInsights(result);
+  const rendered = renderInsights({ ...result, guide: true });
   if (annual) {
     const annualDir = path.join(outputDir, 'annual');
     fs.mkdirSync(annualDir);

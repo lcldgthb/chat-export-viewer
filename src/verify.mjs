@@ -320,7 +320,7 @@ export function verifyArchive({ source, output, requireAnalysis = false, require
       duplicateConversations: loaded.info.duplicateConversations,
       inputSyntheticIds: loaded.info.syntheticIds,
     });
-    rendered = renderInsights(recomputed);
+    rendered = renderInsights({ ...recomputed, guide: validation.insights?.guide === true });
   } catch (e) { fail(`无法从源数据复算分析结果：${e.message}`); return finish(); }
 
   if (annual) {
