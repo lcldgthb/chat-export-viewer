@@ -1,5 +1,7 @@
 # LocalChatArchive
 
+![Latest V3 yearbook: 21 interactive chapters, using fictional data](docs/showcase/v3-cover.webp)
+
 Turn an extracted ChatGPT export into a **searchable offline archive**. Open `index.html` to jump from a keyword to the original conversation and read code, formulas, images and branches. Missing resources are marked in place.
 
 By default, you get the reader only. Add `--analysis` for a local report on your questions and learning habits, with links back to the messages behind each observation. **Both modes work without an API key and fully offline.**
@@ -12,7 +14,15 @@ V2 adds an **optional AI deep analysis** command (`analyze-ai.mjs`): you configu
 
 ## V3 · Your year in ChatGPT
 
-![Yearbook with unofficial character art by ZipZipPipe](docs/showcase/v3-cover.webp)
+The opening screenshot and previews below are regenerated from the current V3 fictional walkthrough with **21 interactive chapters**. Unofficial character art by ZipZipPipe; see [art credits](THIRD_PARTY_NOTICES.md) and [screenshot provenance](docs/showcase/README.md).
+
+| A year of writing | Conversation depth |
+|---|---|
+| ![Writing volume](docs/showcase/v3-reading.webp) | ![Conversation depth](docs/showcase/v3-depth.webp) |
+| Activity by hour | Topics across the year |
+| ![Night activity](docs/showcase/v3-clock.webp) | ![Topic fragments](docs/showcase/v3-fragments.webp) |
+| Six observable question habits | Personal records |
+| ![Interactive radar](docs/showcase/v3-radar.webp) | ![Annual gallery](docs/showcase/v3-gallery.webp) |
 
 Run `npm run demo:annual` after dependency installation for a fictional three-year walkthrough and a simulated letter. In the launcher, enter `demo` at the first prompt or `a` at the third prompt to include the yearbook with your own archive. The interface is in Chinese.
 

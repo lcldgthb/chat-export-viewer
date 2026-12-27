@@ -1,6 +1,13 @@
 # 发布前清单
 
-项目展示名为 **LocalChatArchive**，仓库为 [lcldgthb/chat-export-viewer](https://github.com/lcldgthb/chat-export-viewer)。本地已配置 `origin`。维护者接受现有提交邮箱公开，保留提交历史。仓库推送与发布由维护者手动操作。
+项目展示名为 **LocalChatArchive**，仓库为 [GitHub](https://github.com/lcldgthb/chat-export-viewer) 与 [Gitee](https://gitee.com/wealthy-forest-li/chat-export-viewer)，本地分别配置 `origin` 与 `gitee`。维护者接受现有提交邮箱公开，保留提交历史。推送与发布须由维护者执行或明确授权。
+
+## V3 发布范围（2026-12-27）
+
+- 版本号为 `3.0.0`，版本标签为 `v3.0.0`；两个平台的 `main` 与版本标签应指向同一提交。
+- 包含年度功能源码、测试、虚构示例、使用和验证文档、第三方许可，以及从虚构年报重新生成的 16 张 V3 展示图。中英文 README 以最新年度报告封面开场，保留 V1/V2 历史展示。
+- 排除 `node_modules/`、`local-output/`、私人聊天导出、生成档案与完整年度报告、AI 私有状态、密钥、日志及临时文件。检查当前树和待推送历史；`.gitignore` 不会移除已跟踪文件。
+- 本次实际复验结果见 [V3 验证记录](V3_VERIFICATION.md#2026-12-27-发布前复验)。真实 API 服务仍未联调。
 
 ## 本次发布前核对
 

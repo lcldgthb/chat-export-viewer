@@ -1,5 +1,7 @@
 # LocalChatArchive
 
+![V3 年度报告最新封面：白龙年鉴，21 个互动章节；截图来自虚构数据](docs/showcase/v3-cover.webp)
+
 把已解压的 ChatGPT 聊天记录变成**可全文搜索的离线网页**。打开 `index.html`，就能从关键词跳回原对话，查看代码、公式、图片和分支。导出包里缺失的资源会在原位置标明。
 
 **V3 新增「我的年度故事」**。用 `npm run demo:annual` 试玩三年的虚构记录，或在启动器第三问输入 `a`，为自己的档案生成离线年鉴和全量分析。[使用指南](#生成年度报告) · [V3 验证记录](docs/V3_VERIFICATION.md)
@@ -16,23 +18,25 @@
 
 ### V3 我的年度故事
 
-![白龙年鉴默认封面，非官方 GPT 白龙娘立绘由 ZipZipPipe 创作](docs/showcase/v3-cover.webp)
+顶部封面与以下截图均从当前 V3 的三年虚构年报重新生成，包含 **21 个互动章节**。非官方 GPT 白龙娘原立绘由 ZipZipPipe 创作，原作与同人插画的来源见[素材说明](THIRD_PARTY_NOTICES.md)；截图来源与复现方法见[展示素材说明](docs/showcase/README.md)。
 
-上一次问完「为什么」，你隔了多久又回来？示例中的两条提问相隔 **1,042 天**。点开其中任意一条，就能回到那次聊天。以下截图均来自虚构数据，原作与同人插画的来源见[素材说明](THIRD_PARTY_NOTICES.md)。
+| 文字成书 · 一年的输入量 | 持续对话 · 聊到多深 |
+|---|---|
+| ![文字成书](docs/showcase/v3-reading.webp) | ![持续对话](docs/showcase/v3-depth.webp) |
+| 凌晨来信 · 24 小时发言钟 | 兴趣碎片 · 看一年的起止日期 |
+| ![发言钟](docs/showcase/v3-clock.webp) | ![兴趣碎片](docs/showcase/v3-fragments.webp) |
+| 提问六维图 · 点选提问方式 | 年度收藏柜 · 六项个人纪录 |
+| ![六维雷达](docs/showcase/v3-radar.webp) | ![收藏柜](docs/showcase/v3-gallery.webp) |
+
+上一次问完「为什么」，你隔了多久又回来？示例中的两条提问相隔 **1,042 天**。点开其中任意一条，就能回到那次聊天。
 
 | 白龙来信 · 久别重聊 | 白龙来信 · 年度兴趣 |
 |---|---|
 | ![阅读年鉴](docs/showcase/v3-letter.webp) | ![观星与兴趣分布](docs/showcase/v3-stars.webp) |
 
-| 提问六维图 · 点选提问方式 | 兴趣碎片 · 看一年的起止日期 |
-|---|---|
-| ![六维雷达](docs/showcase/v3-radar.webp) | ![兴趣碎片](docs/showcase/v3-fragments.webp) |
-| 凌晨来信 · 24 小时发言钟 | 年度收藏柜 · 六项个人纪录 |
-| ![发言钟](docs/showcase/v3-clock.webp) | ![收藏柜](docs/showcase/v3-gallery.webp) |
-
 | 手机开场 | 活跃日历 | 竖版纪念海报 |
 |---|---|---|
-| ![白龙来信](docs/showcase/v3-mobile.webp) | ![白龙年鉴活跃日历](docs/showcase/v3-calendar.webp) | ![分享海报示例](docs/showcase/v3-poster.webp) |
+| ![白龙年鉴手机开场](docs/showcase/v3-mobile.webp) | ![白龙年鉴活跃日历](docs/showcase/v3-calendar.webp) | ![分享海报示例](docs/showcase/v3-poster.webp) |
 
 <details><summary>放映厅、奇幻冒险、数据宇宙与模拟 AI 回信</summary>
 
