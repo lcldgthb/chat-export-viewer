@@ -96,7 +96,7 @@ Use an existing year in the last command. Open `annual/index.html`, choose a yea
 
 Both the offline and optional AI editions include an animated book (500 characters per page), conversation depth rings, a 24-hour clock, interest tiles, a six-axis radar chart and a collection of personal records. Select a tile or radar label to see counts and active days. The chart uses square-root scaling and local phrase matches. These views work without an API or an internet connection.
 
-Keep the source report private. Privacy display only hides text on screen. Use the Share button to export a separate vertical PNG or offline HTML story from selected statistics. Categories and peak hours are opt-in.
+Keep the source report private. Privacy display only hides text on screen. Use Share to export a portrait (1080 × 1920) or landscape (1920 × 1080) PNG, or a separate offline HTML story that can save the same poster. Badges, categories and peak hours are opt-in each time.
 
 For an optional AI letter, configure a provider as described below. Replace `--preview` with `--send --base-url https://gateway.example/v1 --model your-model --output ./local-output/my-letter` using your actual provider and model. Use a fresh sibling folder on the same drive. Confirm only after reviewing the full-year aggregates and up to 12 redacted excerpts of at most 80 characters each. Exclusions affect excerpts only. Open the new offline report or import its `annual-ai.json` through the original report’s info dialog.
 

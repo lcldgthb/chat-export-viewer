@@ -32,9 +32,9 @@ try {
     return p.locator(sel).first().click();
   };
   const jump=i=>p.evaluate(i=>document.querySelector('#steps [data-id="'+i+'"]').click(),i);
-  const download=async (sel,filename)=>{
-    const save=p.waitForEvent('download');
-    await click(sel);
+  const download=async (sel,filename,page=p)=>{
+    const save=page.waitForEvent('download');
+    await page.locator(sel).first().click();
     const file=path.join(shots,filename);
     await (await save).saveAs(file);
     return file;
@@ -105,6 +105,17 @@ try {
         if((width===320 && theme==='original' && i===0) || width>330 && (i===0 || (theme==='dragon' && i===7) || i===({original:3,dragon:8,cinema:7,quest:3,orbit:8})[theme])) await snap(theme+'-'+width+'-'+i);
       }
       await jump(0);
+      if(width!==1366 && theme==='original'){
+        await click('#share');
+        await p.waitForSelector('#png:enabled');
+        for(const id of ['wide','portrait']){
+          await click('#'+id);
+          assert.ok(await p.locator('#modal').evaluate(m=>m.scrollWidth<=m.clientWidth+1));
+          assert.equal(await p.locator('#'+id).getAttribute('aria-pressed'),'true');
+          await p.screenshot({path:path.join(shots,'export-'+id+'-'+width+'.png')});
+        }
+        await p.keyboard.press('Escape');
+      }
       if(width===1366) {
         await click('#share');
         await p.waitForSelector('#png:enabled');
@@ -114,6 +125,7 @@ try {
         assert.equal(png.readUInt32BE(20),1920);
         const file=await download('#html',theme+'.html');
         const code=fs.readFileSync(file,'utf8');
+        assert.ok(code.includes('"badges":[]') && !code.includes('"hours":') && !code.includes('"topics":'));
         assert.doesNotMatch(code.replace(/data:image\/webp;base64,[\w+/=]+/g,''),/sample-|demo-node|互斥锁|线程池|pages\/|insights\/|\.json|\.webp|Asia\/Shanghai|2024-|2025-|2026-|编程与工程|quote|fingerprint|LOCALCHAT|\.ai-state/);
         const shared=await ctx.newPage();
         await shared.goto(pathToFileURL(file).href);
@@ -127,15 +139,62 @@ try {
           await shared.screenshot({path:path.join(shots,theme+'-share.png')});
         }
         await shared.close();
-        await click('#topics');await click('#hours');
-        const opt=fs.readFileSync(await download('#html','choices.html'),'utf8');
-        assert.ok(opt.includes('"topics":') && opt.includes('"hours":'));
+        await click('#topics');await click('#hours');await click('#badges');await click('#wide');
+        const wide=fs.readFileSync(await download('#png',theme+'-wide.png'));
+        assert.deepEqual([wide.readUInt32BE(16),wide.readUInt32BE(20)],[1920,1080]);
+        const optedFile=await download('#html',theme+'-choices.html');
+        const opt=fs.readFileSync(optedFile,'utf8');
+        assert.ok(opt.includes('"topics":') && opt.includes('"hours":') && opt.includes('"wide":true') && opt.includes('连续打卡者'));
+        assert.doesNotMatch(opt,/sample-0.html|demo-node|互斥锁|线程池|fingerprint|Asia\/Shanghai/);
+        const copy=await ctx.newPage();
+        await copy.goto(pathToFileURL(optedFile).href);
+        const saved=fs.readFileSync(await download('button:last-child',theme+'-again.png',copy));
+        assert.deepEqual([saved.readUInt32BE(16),saved.readUInt32BE(20)],[1920,1080]);
+        // Separate canvases can round antialiased pixels differently. Compare
+        // decoded colors instead of requiring identical compressed PNG bytes.
+        const changed=await p.locator('#poster').evaluate(async (canvas,base64)=>{
+          const img=new Image();
+          img.src='data:image/png;base64,'+base64;
+          await img.decode();
+          const copy=document.createElement('canvas');
+          copy.width=canvas.width;copy.height=canvas.height;
+          copy.getContext('2d').drawImage(img,0,0);
+          const pixels=c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+          const a=pixels(canvas), b=pixels(copy);
+          let count=0;
+          for(let i=0;i<a.length;i++)if(Math.abs(a[i]-b[i])>4)count++;
+          return count;
+        },saved.toString('base64'));
+        assert.ok(changed<100,'Unexpected differences on '+theme+': '+changed);
+        await copy.close();
+        await p.keyboard.press('Escape');
+        await click('#share');await p.waitForSelector('#png:enabled');
+        assert.equal(await p.locator('#modal input:checked').count(),0);
+        assert.equal(await p.locator('#poster').getAttribute('width'),'1080');
+        if(theme==='original'){
+          await click('#wide');
+          await download('#png','default-wide.png');
+          await p.screenshot({path:path.join(shots,'export-desktop.png')});
+          await p.evaluate(()=>{document.querySelector('#poster').toBlob=fn=>fn(null);});
+          await click('#png');
+          assert.match(await p.innerText('#exportNote'),/重试/);
+          assert.ok(await p.isEnabled('#png'));
+        }
         await p.keyboard.press('Escape');
       }
     }
     console.log('Verified all chapters and themes',width,height);
   }
   await p.setViewportSize({width:1280,height:800});
+  await p.keyboard.press('End');
+  assert.equal(await p.locator('body').getAttribute('data-chapter'),'14');
+  await click('#chapters');
+  assert.match(await p.innerText('#toc [aria-current]'),/纪念海报/);
+  await p.keyboard.press('Home');
+  assert.equal(await p.locator('body').getAttribute('data-chapter'),'14');
+  await p.keyboard.press('Escape');
+  await p.keyboard.press('Home');
+  assert.equal(await p.locator('body').getAttribute('data-chapter'),'0');
   await jump(17);
   assert.ok(await p.locator('.stageNote .quote').count());
   await click('#private');assert.equal(await p.locator('.quote').count(),0);await click('#private');
@@ -149,6 +208,13 @@ try {
   await click('#private');
   await p.selectOption('#year','2024');
   await p.keyboard.press('ArrowRight');assert.equal(await p.locator('body').getAttribute('data-chapter'),'1');
+  await click('#auto');
+  await p.evaluate(()=>{
+    Object.defineProperty(document,'hidden',{value:true,configurable:true});
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete document.hidden;
+  });
+  assert.equal(await p.locator('#auto').getAttribute('aria-label'),'自动播放');
   await click('#auto');await click('#auto');
   await click('#chapters');await click('#toc button');await click('#info');
   if(fs.existsSync(path.join(base,'ai','annual-ai.json'))){

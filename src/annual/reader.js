@@ -141,7 +141,7 @@ function modal(content){
   pause();
   $('panel').innerHTML=content;$('modal').showModal();$('modal').scrollTop=0;
 }
-$('modal').onclose=()=>{$('panel').replaceChildren();};
+$('modal').onclose=()=>{if(!$('modal').open)$('panel').replaceChildren();};
 function pause(){
   playing=false;clearTimeout(timer);
   $('auto').innerHTML=icon('play');$('auto').setAttribute('aria-label','自动播放');$('auto').title='自动播放';
@@ -153,6 +153,8 @@ function schedule(){
   $('auto').innerHTML=icon('pause');$('auto').title='暂停';$('auto').setAttribute('aria-label','暂停');
   timer=setTimeout(()=>{if($('page').querySelector('.quiz:not([hidden])')) reveal('skip');else go(1);},stage?9300:7200);
 }
+// Don't skip chapters when the reader opens a different tab during playback.
+document.addEventListener('visibilitychange',()=>{if(document.hidden && playing)pause();});
 // A local, chapter-specific commentary track. Keep private quotes and AI out of it.
 let commentary = [], line = 0, stage, counterFrame;
 function pick(button) {
@@ -342,7 +344,14 @@ $('auto').onclick=()=>{
   else {playing=true;if(i===pages.length-1)go(1);else schedule();}
 };
 $('previous').onclick=()=>go(-1);$('next').onclick=()=>go(1);
-$('private').onclick=()=>{pause();privateMode=!privateMode;paint();};
+$('private').onclick=()=>{
+  pause();
+  const chapter=pages[i].id;
+  privateMode=!privateMode;
+  const next=stories().findIndex(p=>p.id===chapter);
+  if(next!==-1)i=next;
+  paint();
+};
 $('themes').onclick=e=>{const b=e.target.closest('button');if(b){theme=b.dataset.theme;paint();}};
 $('year').onchange=e=>{pause();y=data.years.find(t=>t.year===e.target.value);i=0;paint();};
 function jump(e){
@@ -353,11 +362,15 @@ function jump(e){
 }
 $('steps').onclick=jump;
 $('chapters').onclick=()=>{
-  modal('<h2>章节目录</h2><div id="toc">'+pages.map((p,j)=>'<button data-jump="'+j+'">'+String(j+1).padStart(2,'0')+'　'+sections[p.id]+'</button>').join('')+'</div>');
+  modal('<h2>章节目录</h2><div id="toc">'+pages.map((p,j)=>'<button data-jump="'+j+'"'+(j===i?' aria-current="step"':'')+'>'+String(j+1).padStart(2,'0')+'　'+sections[p.id]+'</button>').join('')+'</div>');
+  $('toc').querySelector('[aria-current]').scrollIntoView({block:'nearest'});
   $('toc').onclick=jump;
 };
 document.addEventListener('keydown',e=>{
   if($('modal').open||e.target.matches('select,input')||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.key==='Home'||e.key==='End'){
+    e.preventDefault();pause();i=e.key==='Home'?0:pages.length-1;paint();return;
+  }
   if(e.key==='ArrowRight'||e.key==='ArrowLeft') { e.preventDefault();go(e.key==='ArrowLeft'?-1:1); }
 });
 let point;
@@ -373,7 +386,7 @@ $('main').ontouchend=e=>{
   point=null;
 };
 $('info').onclick=()=>{
-  modal(`<h2>关于这份年报</h2><p>使用左右方向键或横向轻扫翻页，底部可换主题、跳章节、自动播放。再次按播放键暂停。</p>
+  modal(`<h2>关于这份年报</h2><p>使用左右方向键或横向轻扫翻页，Home 回到开头，End 直达纪念海报。底部可换主题、跳章节、自动播放。再次按播放键或切到其他标签页会暂停。</p>
     <p>兴趣碎片、提问六维图和年度收藏柜可以点开看细节。整页无需滚动时也可以上下轻扫。点击白龙娘或对话框可以换一句讲解，讲解由本地统计和预设文案生成。系统开启减少动态效果时会停用动画。</p>
     <p>「白龙年鉴」使用 ZipZipPipe《AI娘化》中的 GPT 白龙娘立绘（Pixiv 148186519），「白龙来信」为基于其设计的 AI 辅助同人插画。两套主题均为非官方形象。</p>
     <p>按 ${esc(data.timezone)} 的主线可见用户发言统计。共享消息去重，跨年按发言拆分，重访算在返回的年份。</p>
@@ -394,11 +407,6 @@ $('info').onclick=()=>{
     } catch {if($('err'))$('err').textContent='结果格式有误或与本档案不匹配。';}
   };
 };
-function download(blob,ext) {
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
-  a.download='ChatGPT-'+y.year+'-'+theme+'.'+ext;a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-}
 // Build a fresh document from fixed assets and an explicit field allowlist.
 // Never clone a private DOM, serialize a year object or export AI material.
 function publicHtml(card) {
@@ -419,32 +427,67 @@ function publicHtml(card) {
     .original img{width:min(100vw,72vh);right:50%;transform:translateX(50%);top:2vh}
     .original:before{background:linear-gradient(0deg,#f5f2ff 33%,transparent 69%)}
     .original main{align-content:end;padding-bottom:8vh;box-sizing:border-box}}
-  </style></head><body class="${card.theme}"><img alt=""><main><small></small><h1></h1><p></p><div><button>上一页</button><button>下一页</button><button>保存海报</button></div></main>
+  main div{display:flex;flex-wrap:wrap;gap:6px}button{margin:0;cursor:pointer}h1{overflow-wrap:anywhere;text-wrap:balance}p{margin:20px 0}
+  @media(max-width:400px){main{padding-inline:5vw}button{font-size:14px;padding:10px}}
+  @media(max-width:340px){button{padding:9px 7px}}
+  </style></head><body class="${card.theme}"><img alt=""><main><small></small><h1 aria-live="polite"></h1><p></p><div><button>上一页</button><button>下一页</button><button>保存海报</button></div></main>
   <script>${$('public-code').textContent}\npublicStory(${config});<\/script></body></html>`;
 }
 function share() {
-  modal(`<h2>给这一年留个纪念</h2><div class="export"><canvas width="1080" height="1920" id="poster" aria-label="分享海报预览"></canvas><div>
-    <p>只展示年份、发言量、对话数、活跃天数、连续纪录和已获徽章。请先检查预览。</p>
-    <label><input id="topics" type="checkbox"> 加入常聊大类</label><label><input id="hours" type="checkbox"> 加入偏好时段</label>
-    <button class="primary" id="png" disabled>保存竖版 PNG</button><button id="html" disabled>保存动态网页</button>
-    <p id="exportNote">分享网页可单独打开，包含预览中的信息。不含原话或 AI 解读。</p></div></div>`);
+  modal(`<h2>给这一年留个纪念</h2><div class="export">
+    <div class="proof"><canvas width="1080" height="1920" id="poster" aria-label="分享海报预览"></canvas><small id="size" aria-live="polite"></small></div>
+    <div class="settings">
+      <div class="ratios" role="group" aria-label="海报尺寸">
+        <button id="portrait" aria-pressed="true">竖版 9:16</button>
+        <button id="wide" aria-pressed="false">横版 16:9</button>
+      </div>
+      <p>默认只展示年份、发言量、对话数、活跃天数和连续纪录。</p>
+      <fieldset><legend>还想分享什么？</legend>
+        <label><input id="badges" type="checkbox"> 年度徽章</label>
+        <label><input id="topics" type="checkbox"> 常聊大类</label>
+        <label><input id="hours" type="checkbox"> 高峰时段</label>
+      </fieldset>
+      <button class="primary" id="png" disabled>保存竖版 PNG</button><button id="html" disabled>保存动态网页</button>
+      <small id="exportNote" role="status">两种文件只包含预览中的信息。请勿发送私人年报原件。</small>
+    </div></div>`);
   const poster=$('poster'), png=$('png'), html=$('html'), image=new Image();
+  const note=$('exportNote'), reminder=note.textContent;
   image.src=art[theme];
-  let card;
+  let card, wide=false, saving=false;
+  const choices={badges:y.badges.map(b=>b.title),topics:top(y.domains),hours:top(y.hours)};
+  for(const [field,items] of Object.entries(choices)){
+    $(field).disabled=!items.length;
+    $(field).onchange=()=>{if(card)preview();};
+  }
+  function ratio(value){
+    wide=value;
+    poster.closest('.export').classList.toggle('wide',wide);
+    $('wide').setAttribute('aria-pressed',wide);
+    $('portrait').setAttribute('aria-pressed',!wide);
+    png.textContent=wide?'保存横版 PNG':'保存竖版 PNG';
+    if(card)preview();
+  }
+  $('wide').onclick=()=>ratio(true);
+  $('portrait').onclick=()=>ratio(false);
   function preview(){
     if(!$('modal').open || !poster.isConnected)return;
-    card={year:y.year,theme,count:y.count,chats:y.chats,days:y.days,streak:y.streak,badges:y.badges.map(b=>b.title),demo};
-    for(const field of ['topics','hours']){
-      const items=top(field==='topics'?y.domains:y.hours);
-      $(field).disabled=!items.length;
+    note.textContent=reminder;
+    card={year:y.year,theme,count:y.count,chats:y.chats,days:y.days,streak:y.streak,badges:[],demo,wide};
+    for(const [field,items] of Object.entries(choices)){
       if(items.length && $(field).checked)card[field]=items;
     }
-    postcard(card,poster,image); png.disabled=html.disabled=false;
+    postcard(card,poster,image);
+    $('size').textContent=poster.width+' × '+poster.height+' px';
+    png.disabled=saving;html.disabled=false;
   }
-  image.decode().then(preview).catch(()=>{if($('exportNote'))$('exportNote').textContent='场景加载失败，请重新打开。';});
-  $('topics').onchange=$('hours').onchange=()=>{if(!png.disabled)preview();};
-  png.onclick=()=>poster.toBlob(blob=>download(blob,'png'));
-  html.onclick=()=>download(new Blob([publicHtml(card)],{type:'text/html;charset=utf-8'}),'html');
+  image.decode().then(preview).catch(()=>{note.textContent='场景加载失败，请重新打开。';});
+  png.onclick=async()=>{
+    png.disabled=saving=true;
+    try {await savePoster(poster,card);note.textContent='已生成海报。请勿发送私人年报原件。';}
+    catch {note.textContent='未能保存海报，请重试或改用动态网页。';}
+    finally {png.disabled=saving=false;}
+  };
+  html.onclick=()=>download(new Blob([publicHtml(card)],{type:'text/html;charset=utf-8'}),card,'html');
 }
 $('share').onclick=share;
 paint();

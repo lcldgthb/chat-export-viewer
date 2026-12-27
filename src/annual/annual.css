@@ -99,9 +99,23 @@ dialog p,dialog label{font-size:15px}
 dialog input{max-width:100%;accent-color:var(--gold)}
 #toc{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #toc button{justify-content:start;border-radius:8px}
-.export{display:grid;grid-template-columns:1fr 1fr;gap:26px;align-items:center}
-.export label,.export button{display:block;margin:12px 0}
-.export canvas{width:100%;border-radius:12px;border:1px solid #fff3}
+#toc button[aria-current]{color:var(--gold);box-shadow:inset 0 0 0 2px;font-weight:700}
+#toc button[aria-current]:after{content:'✦';margin-left:auto}
+dialog:has(.export){width:min(94vw,850px)}
+.export{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,38%);gap:30px;align-items:center;clear:both}
+.proof{text-align:center}
+.proof canvas{display:block;width:min(100%,34dvh);margin:auto;border-radius:12px;box-shadow:0 8px 32px #100b2526}
+.wide .proof canvas{width:100%}
+.export small{display:block;color:var(--muted);font-size:13px;margin-top:12px}
+.ratios{display:flex;gap:4px;border:1px solid color-mix(in srgb,var(--gold) 30%,transparent);padding:4px;border-radius:28px}
+.ratios button{border:0;flex:1;padding:6px;background:none;min-height:36px;font-weight:600;transition:none}
+.ratios button[aria-pressed=true]{background:var(--gold);color:var(--bg)}
+.settings>button{width:100%;margin-top:10px}
+.settings fieldset{padding:0;border:0;margin:0 0 6px}
+.settings legend{font-weight:600;padding:0;margin:0 0 4px}
+.settings label{cursor:pointer;display:flex;align-items:center;gap:9px;min-height:34px}
+.settings input{margin:0;width:17px;height:17px}
+.settings label:has(:disabled){opacity:.55;cursor:default}
 @media(min-width:1700px){article{width:700px}}
 @media(max-width:980px){
   .brand span,#themeName{display:none}
@@ -134,7 +148,10 @@ dialog input{max-width:100%;accent-color:var(--gold)}
   .bar{grid-template-columns:7em 1fr 3em;font-size:14px}
   .calendar{gap:1px}
   dialog{padding:18px}dialog h2{font-size:22px}
-  .export{display:block}.export canvas{width:52%;margin:auto;display:block}
+  .export{display:block}.proof canvas{width:min(52%,19dvh)}.wide .proof canvas{width:min(100%,52dvh)}
+  .settings{margin-top:12px}.settings p{margin:10px 0;font-size:14px;line-height:1.55}
+  .settings fieldset{display:flex;flex-wrap:wrap;column-gap:12px}.settings label{font-size:14px;gap:5px}
+  dialog:has(.export) h2{margin:4px 0 16px;font-size:20px}
   #toc button{font-size:13px;padding:6px}
   #chapters{font-size:12px;gap:4px}
   .ticket{padding:18px 24px}.ticket p{font-size:15px}
