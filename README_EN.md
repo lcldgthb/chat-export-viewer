@@ -26,6 +26,8 @@ The opening screenshot and previews below are regenerated from the current V3 fi
 
 Run `npm run demo:annual` after dependency installation for a fictional three-year walkthrough and a simulated letter. In the launcher, enter `demo` at the first prompt or `a` at the third prompt to include the yearbook with your own archive. The interface is in Chinese.
 
+**v3.0.1** adds portrait/landscape sharing, badges off by default, download retries and navigation/playback fixes. Rebuild from the original export into a new output directory after upgrading: existing offline HTML embeds the older code. See the [changelog](CHANGELOG.md) and [patch review](docs/V3_0_1_VERIFICATION.md).
+
 The five themes include the [original illustration by ZipZipPipe](https://www.pixiv.net/artworks/148186519), a fan illustration set, a cinema, a fantasy expedition and a space journey. See [art credits](THIRD_PARTY_NOTICES.md) and [V3 checks](docs/V3_VERIFICATION.md).
 
 **First run on Windows** — Extract the export and install Node.js as described below. Double-click `start-windows.cmd`, select the extracted folder and a new output directory, then press Enter at the analysis prompt.

@@ -127,6 +127,26 @@ try {
         const code=fs.readFileSync(file,'utf8');
         assert.ok(code.includes('"badges":[]') && !code.includes('"hours":') && !code.includes('"topics":'));
         assert.doesNotMatch(code.replace(/data:image\/webp;base64,[\w+/=]+/g,''),/sample-|demo-node|互斥锁|线程池|pages\/|insights\/|\.json|\.webp|Asia\/Shanghai|2024-|2025-|2026-|编程与工程|quote|fingerprint|LOCALCHAT|\.ai-state/);
+        if(theme==='original'){
+          // Test every opt-in combination against the document actually downloaded.
+          // The private payload and AI result must never enter the public projection.
+          for(let mask=0;mask<8;mask++){
+            for(const [index,field] of ['badges','topics','hours'].entries())
+              await p.locator('#'+field).setChecked(Boolean(mask & (1<<index)));
+            const selection=fs.readFileSync(await download('#html','privacy-'+mask+'.html'),'utf8');
+            const match=selection.match(/publicStory\((\{[^\n]+\})\);/);
+            assert.ok(match,'public projection exists');
+            const projection=JSON.parse(match[1]);
+            assert.deepEqual(Object.keys(projection).sort(),['art','card']);
+            const keys=['year','theme','count','chats','days','streak','badges','demo','wide'];
+            if(mask & 2)keys.push('topics');
+            if(mask & 4)keys.push('hours');
+            assert.deepEqual(Object.keys(projection.card).sort(),keys.sort());
+            assert.equal(projection.card.badges.length>0,Boolean(mask & 1));
+            assert.doesNotMatch(selection,/sample-0.html|demo-node|互斥锁|线程池|fingerprint|Asia\/Shanghai/);
+          }
+          for(const field of ['badges','topics','hours'])await p.locator('#'+field).uncheck();
+        }
         const shared=await ctx.newPage();
         await shared.goto(pathToFileURL(file).href);
         await shared.locator('button').nth(1).click();
@@ -166,6 +186,21 @@ try {
           return count;
         },saved.toString('base64'));
         assert.ok(changed<100,'Unexpected differences on '+theme+': '+changed);
+        if(theme==='original'){
+          for(const [width,height] of [[390,844],[320,640]]){
+            await copy.setViewportSize({width,height});
+            assert.ok(await copy.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'shared page overflow '+width);
+          }
+          // An encoding failure must be visible and a later retry must still work.
+          await copy.evaluate(()=>{window.savedToBlob=HTMLCanvasElement.prototype.toBlob;HTMLCanvasElement.prototype.toBlob=fn=>fn(null);});
+          await copy.locator('button:last-child').click();
+          await copy.waitForFunction(()=>!document.querySelector('button:last-child').disabled);
+          assert.match(await copy.innerText('button:last-child'),/重试/);
+          await copy.evaluate(()=>{HTMLCanvasElement.prototype.toBlob=window.savedToBlob;delete window.savedToBlob;});
+          const retried=fs.readFileSync(await download('button:last-child','shared-retry.png',copy));
+          assert.deepEqual([retried.readUInt32BE(16),retried.readUInt32BE(20)],[1920,1080]);
+          assert.doesNotMatch(await copy.innerText('button:last-child'),/失败/);
+        }
         await copy.close();
         await p.keyboard.press('Escape');
         await click('#share');await p.waitForSelector('#png:enabled');

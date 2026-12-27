@@ -1,6 +1,6 @@
 {
   "name": "local-chat-archive",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "private": true,
   "description": "Local-first, offline reader and optional rule-based personal insights for exported ChatGPT conversations.",
   "license": "MIT",
